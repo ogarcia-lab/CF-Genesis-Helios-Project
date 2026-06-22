@@ -11,15 +11,29 @@ antigen, chains~H/L = C7 antibody; \texttt{pfemp1/data/8VDL.pdb}). The conserved
 epitope is chain~C residues \textbf{651--670}, sequence \texttt{FDSFFFQVIYKFNEGEAKWN} (one
 contiguous island).
 
+\paragraph{Design provenance (existing BindCraft set).} The designs in
+\texttt{bindcraft\_8vdl\_example/} were generated with \textbf{BindCraft via Tamarind Bio's GUI},
+specifying the conserved hotspots as 8VDL chain~C residues \textbf{655, 656, 666} --- i.e.\ the
+Reyes et al.~\cite{Reyes2024} FF motif (F655/F656) plus the conserved E666. These are the same
+primary hotspots the scaffold pipeline targets within the 651--670 window.
+
 \paragraph{Epitope numbering.} The epitope is referenced under two numbering schemes across
-artifacts, both pointing at the same physical surface:
+artifacts, both pointing at the same physical surface. In the BindCraft output PDBs the target is
+renumbered to chain~\texttt{A}; the chain~A sequence \texttt{...79 S 80 F 81 F 82 F 83 Q...} aligns
+one-to-one with 8VDL chain~C \texttt{...653 S 654 F 655 F 656 F 657 Q...}, giving the constant offset
+\textbf{chain~A resid $=$ 8VDL chain~C resid $-\,574$} (verified from the deposited coordinates).
+Hence:
 \begin{itemize}
-  \item BindCraft worked example + VMD scripts (\texttt{bindcraft\_8vdl\_example/view\_*.tcl}):
-        target chain \texttt{A}, epitope resids \texttt{80 81 92}, binder chain \texttt{B}.
   \item Scaffold pipeline (\texttt{pfemp1/run\_pfemp1\_scaffold/}): 8VDL chain \texttt{C}, epitope
-        resids \texttt{651--670}.
+        resids \texttt{651--670}; hotspots \texttt{655 656 666}.
+  \item The same hotspots in BindCraft chain~\texttt{A} numbering are \texttt{81 82 92}.
 \end{itemize}
-Always confirm which scheme an artifact uses before selecting residues.
+\textbf{Caveat \texttt{[verify]}:} the VMD scripts (\texttt{bindcraft\_8vdl\_example/view\_*.tcl})
+currently highlight chain~\texttt{A} resids \texttt{80 81 92}, which maps to 8VDL \texttt{654 655 666}
+--- off by one on the Phe pair relative to the intended FF motif (should be \texttt{81 82 92} =
+\texttt{655 656 666}). The E666$\leftrightarrow$92 mapping is correct. This is a visualization-side
+labeling slip, not a property of the designs themselves; decide whether to correct the \texttt{.tcl}
+selections. Always confirm which scheme an artifact uses before selecting residues.
 
 \subsection{Generative design}
 \label{sec:generate}

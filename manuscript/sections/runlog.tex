@@ -30,6 +30,19 @@ epitope already captures the two primary conserved hotspots; hotspot-residue sel
 should center on F655/F656/E666. Collaboration context: this is the lab whose work characterizes the
 responsible PfEMP1 regions.
 
+\subsection*{2026-06-22 --- Recorded BindCraft design provenance and a viz numbering slip}
+The existing \texttt{bindcraft\_8vdl\_example/} designs were generated with BindCraft via Tamarind
+Bio's GUI, with the hotspots specified as 8VDL chain~C residues \textbf{655, 656, 666} (the Reyes
+FF motif + E666). Verified the renumbering between the BindCraft output PDBs and the crystal
+structure: chain~A sequence \texttt{79 S 80 F 81 F 82 F 83 Q} aligns to 8VDL chain~C
+\texttt{653 S 654 F 655 F 656 F 657 Q}, so chain~A resid $=$ chain~C resid $-\,574$ (command:
+\texttt{awk '\$1=="ATOM" \&\& \$5=="A" \&\& \$3=="CA"' <design>.pdb}). Therefore the intended
+hotspots map to chain~A \texttt{81 82 92}, but the VMD scripts highlight \texttt{80 81 92}
+($=$ 8VDL \texttt{654 655 666}) --- off by one on the Phe pair. \textbf{Decision:} the designs
+themselves targeted the correct \texttt{655/656/666}; the \texttt{view\_*.tcl} highlight is a
+label slip to fix (\texttt{80 81 92} $\rightarrow$ \texttt{81 82 92}) when the viz is next
+regenerated. \texttt{[verify]}
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...
