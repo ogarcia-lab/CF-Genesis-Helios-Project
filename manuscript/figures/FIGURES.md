@@ -9,6 +9,12 @@ command so anyone (or Claude Code) can reproduce it.
 
 ## Notes
 - The cycling design overlay `bindcraft_8vdl_example/minibinders.gif` is produced by VMD:
-  `vmd -e bindcraft_8vdl_example/view_minibinders.tcl -args render` (renders TGA frames to
-  `gif_frames/`, then assembles with ImageMagick `magick -delay 80 -loop 0 frame_*.tga minibinders.gif`).
-  It is an animated GIF, not a manuscript figure; a static still can be added here when needed.
+  `vmd -dispdev text -e view_minibinders.tcl -args render` (run from `bindcraft_8vdl_example/`;
+  renders TGA frames to `gif_frames/`, then assembles with ImageMagick
+  `magick -delay 80 -loop 0 frame_*.tga minibinders.gif`). The epitope highlight is chain A
+  `81 82 92` (= 8VDL chain C `655 656 666`, the Reyes F655/F656/E666 hotspots). It is an animated
+  GIF, not a manuscript figure; a static still can be added here when needed.
+  - Headless render needs VMD env vars set (the app launcher hardcodes a stale `VMDDIR`):
+    `VMDDIR=/Applications/VMD.app/Contents/vmd2/lib`, plus `TCL_LIBRARY=$VMDDIR/scripts/tcl`,
+    `STRIDE_BIN=$VMDDIR/stride_MACOSXARM64`, `TACHYON_BIN=$VMDDIR/tachyon_MACOSXARM64`, then run
+    `$VMDDIR/vmd_MACOSXARM64`.

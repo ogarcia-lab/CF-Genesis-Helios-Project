@@ -28,12 +28,11 @@ Hence:
         resids \texttt{651--670}; hotspots \texttt{655 656 666}.
   \item The same hotspots in BindCraft chain~\texttt{A} numbering are \texttt{81 82 92}.
 \end{itemize}
-\textbf{Caveat \texttt{[verify]}:} the VMD scripts (\texttt{bindcraft\_8vdl\_example/view\_*.tcl})
-currently highlight chain~\texttt{A} resids \texttt{80 81 92}, which maps to 8VDL \texttt{654 655 666}
---- off by one on the Phe pair relative to the intended FF motif (should be \texttt{81 82 92} =
-\texttt{655 656 666}). The E666$\leftrightarrow$92 mapping is correct. This is a visualization-side
-labeling slip, not a property of the designs themselves; decide whether to correct the \texttt{.tcl}
-selections. Always confirm which scheme an artifact uses before selecting residues.
+The VMD scripts (\texttt{bindcraft\_8vdl\_example/view\_*.tcl}) previously highlighted chain~\texttt{A}
+resids \texttt{80 81 92} (= 8VDL \texttt{654 655 666}) --- off by one on the Phe pair relative to the
+intended FF motif. This was a visualization-side labeling slip, not a property of the designs; it was
+corrected to \texttt{81 82 92} (= \texttt{655 656 666}) on 2026-06-22 and \texttt{minibinders.gif} was
+regenerated. Always confirm which scheme an artifact uses before selecting residues.
 
 \subsection{Generative design}
 \label{sec:generate}

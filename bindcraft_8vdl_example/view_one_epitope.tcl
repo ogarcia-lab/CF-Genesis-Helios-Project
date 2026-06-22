@@ -9,7 +9,10 @@
 set pdb_pattern "*.pdb"
 set target_chain "A"
 set binder_chain "B"
-set epitope_resids "80 81 92"
+# Conserved EPCR-binding hotspots (Reyes et al. 2024): FF motif F655/F656 + E666.
+# In this BindCraft output, chain A resid = 8VDL chain C resid - 574, so
+# 655/656/666 -> chain A 81/82/92. (Was previously "80 81 92", off by one on the FF pair.)
+set epitope_resids "81 82 92"
 
 # View tuning
 set z_rotation_deg 180

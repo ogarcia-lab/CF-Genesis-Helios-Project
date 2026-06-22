@@ -43,6 +43,15 @@ themselves targeted the correct \texttt{655/656/666}; the \texttt{view\_*.tcl} h
 label slip to fix (\texttt{80 81 92} $\rightarrow$ \texttt{81 82 92}) when the viz is next
 regenerated. \texttt{[verify]}
 
+\subsection*{2026-06-22 --- Fixed the viz highlight and regenerated the GIF}
+Applied the fix: set \texttt{epitope\_resids} to \texttt{81 82 92} in both
+\texttt{view\_minibinders.tcl} and \texttt{view\_one\_epitope.tcl} (with a comment recording the
+$-574$ offset), and re-rendered headless with VMD
+(\texttt{vmd -dispdev text -e view\_minibinders.tcl -args render}; TachyonInternal, 4 frames,
+512$\times$512, assembled with ImageMagick). Visually confirmed the binder docks onto the
+now-correctly highlighted F655/F656/E666 hotspot. \texttt{minibinders.gif} updated.
+\textbf{Decision:} viz numbering issue closed.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...
