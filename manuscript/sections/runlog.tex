@@ -18,6 +18,18 @@ Initialized this directory as a git repository and stood up the living manuscrip
 No designs generated or analyzed yet in this repo. Next: unpack and review the scaffold pipeline,
 and decide the first conserved-hotspot definition to design against.
 
+\subsection*{2026-06-22 --- Anchored the target in Reyes et al.\ 2024}
+Identified the source paper for the target: Reyes et al., \textit{Nature} 2024~\cite{Reyes2024}
+(``Broadly inhibitory antibodies against severe malaria virulence proteins''). 8VDL is that paper's
+C7~Fab\,+\,HB3VAR03 CIDR$\alpha$1.4 crystal structure. The broadly reactive mAbs C7/C74 mimic EPCR
+and depend on three conserved residues of the EPCR-binding site: the FF motif F655/F656 (EB helix)
+and E666 (EBS helix), plus a secondary site at E581. Verified against \texttt{pfemp1/data/8VDL.pdb}
+that chain~C 651--670 is \texttt{FDSFFFQVIYKFNEGEAKWN} and contains F655, F656, and E666 (command:
+\texttt{awk '\$1=="ATOM" \&\& \$5=="C" \&\& \$3=="CA"' 8VDL.pdb}). \textbf{Decision:} the scaffold
+epitope already captures the two primary conserved hotspots; hotspot-residue selection for design
+should center on F655/F656/E666. Collaboration context: this is the lab whose work characterizes the
+responsible PfEMP1 regions.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...

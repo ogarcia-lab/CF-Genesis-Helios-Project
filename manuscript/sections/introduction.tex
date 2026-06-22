@@ -13,11 +13,16 @@ by the spleen. Sequestration underlies cerebral, placental, and other severe dis
 
 \paragraph{The opportunity.} Despite extensive surface diversity, the residues PfEMP1 uses to
 engage host receptors are functionally constrained --- they cannot vary freely without breaking
-binding. Broadly inhibitory antibodies from naturally exposed individuals confirm that conserved,
-antigenically vulnerable surfaces exist on the CIDR domains. If we can design binders against
-those conserved hotspots, a single agent could recognize many PfEMP1 variants and block
-cytoadherence, complementing antimalarial drugs by preventing sequestration rather than targeting
-replication.
+binding. Reyes et al.~\cite{Reyes2024} isolated two broadly reactive human monoclonal antibodies
+(C7 and C74) from \textit{P.\ falciparum}-exposed individuals that inhibit EPCR binding across five
+of six CIDR$\alpha$1 subclasses and block parasite sequestration; structurally, both antibodies
+mimic EPCR and depend on three highly conserved residues of the EPCR-binding site --- a double
+phenylalanine (FF) motif (F655/F656 in HB3VAR03 CIDR$\alpha$1.4) on the EPCR-binding (EB) helix and
+a conserved glutamate (E666) on the EPCR-binding-supporting (EBS) helix (a secondary site at E581 is
+also conserved). This is direct evidence that conserved, antigenically vulnerable surfaces exist on
+the CIDR domains. If we can design binders against those conserved hotspots, a single agent could
+recognize many PfEMP1 variants and block cytoadherence, complementing antimalarial drugs by
+preventing sequestration rather than targeting replication.
 
 \paragraph{Hypothesis.} By designing and experimentally screening a large panel of minibinders
 targeted to conserved CIDR residues, it should be possible to identify candidates whose breadth
@@ -28,8 +33,10 @@ Latent-X) against conserved residues of a PfEMP1 CIDR domain; validate by refold
 binder:target complex with AlphaFold3 and filtering on confidence/interface metrics; and assay
 binding against a panel of diverse CIDR variants in vitro via the PepSeq programmable display
 platform. The primary structural target is \textbf{8VDL} (HB3VAR03 CIDR$\alpha$1.4 domain in
-complex with the C7 Fab), whose conserved EPCR-binding epitope is chain~C residues 651--670
-(\texttt{FDSFFFQVIYKFNEGEAKWN}).
+complex with the C7 Fab) --- the crystal structure reported in Reyes et al.~\cite{Reyes2024} ---
+whose conserved EPCR-binding epitope is chain~C residues 651--670 (\texttt{FDSFFFQVIYKFNEGEAKWN}).
+This window contains both primary conserved hotspots (F655/F656 and E666), verified against the
+deposited coordinates.
 
 \paragraph{Scope of this repository.} This repo is a personal scaffold/exploration slice. The
 production design-and-library pipeline lives in the upstream \texttt{epibind-experiments} repository

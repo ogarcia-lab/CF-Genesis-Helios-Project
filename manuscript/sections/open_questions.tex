@@ -5,9 +5,12 @@ Running list of unresolved decisions and things to verify. Resolve in the run lo
 into Methods when it solidifies.
 
 \begin{itemize}
-  \item \textbf{Conserved-hotspot definition.} Which exact CIDR residues define the broadly-conserved
-        EPCR-binding hotspot to design against, and how is conservation scored across the
-        \textit{var} repertoire / the 42-variant CIDR panel?
+  \item \textbf{Conserved-hotspot definition.} Reyes et al.~\cite{Reyes2024} identify the EB-helix
+        double-Phe motif (F655/F656) and EBS-helix E666 as the conserved residues that broadly
+        reactive antibodies (and EPCR itself) depend on; the scaffold epitope 651--670 already spans
+        both. Open: do we design specifically against these three residues as hotspots, include the
+        secondary E581 site, and how do we score conservation across the \textit{var} repertoire /
+        the 42-variant CIDR panel?
   \item \textbf{Epitope numbering reconciliation.} Map the BindCraft example numbering
         (chain~A \texttt{80/81/92}) to the 8VDL crystal numbering (chain~C \texttt{651--670})
         explicitly, so residue selections are unambiguous across tools. \texttt{[verify]}
