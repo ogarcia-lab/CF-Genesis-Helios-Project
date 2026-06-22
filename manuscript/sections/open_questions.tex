@@ -1,0 +1,20 @@
+\section{Open questions}
+\label{sec:open}
+
+Running list of unresolved decisions and things to verify. Resolve in the run log; move the answer
+into Methods when it solidifies.
+
+\begin{itemize}
+  \item \textbf{Conserved-hotspot definition.} Which exact CIDR residues define the broadly-conserved
+        EPCR-binding hotspot to design against, and how is conservation scored across the
+        \textit{var} repertoire / the 42-variant CIDR panel?
+  \item \textbf{Epitope numbering reconciliation.} Map the BindCraft example numbering
+        (chain~A \texttt{80/81/92}) to the 8VDL crystal numbering (chain~C \texttt{651--670})
+        explicitly, so residue selections are unambiguous across tools. \texttt{[verify]}
+  \item \textbf{Breadth assay design.} Which CIDR variants make up the cross-reactivity panel, and
+        what PepSeq readout defines a ``broad'' hit?
+  \item \textbf{Generator choice.} BindCraft vs RFD3+ProteinMPNN vs Latent-X for this target ---
+        which produces the best AF3-validated interface at the conserved hotspot, and at what yield?
+  \item \textbf{Relationship to the upstream pipeline.} How should work here feed back into
+        \texttt{epibind-experiments} (the DP3 PfEMP1 arm) rather than diverge from it?
+\end{itemize}

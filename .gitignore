@@ -1,0 +1,53 @@
+# ---- large structural / design outputs (regenerable, live on /tgen_labs, never in git) ----
+*.cif
+*.cif.gz
+*.npy
+*.npz
+*.h5
+*.parquet
+
+# ---- slurm ----
+*.out
+*.err
+slurm-*
+
+# ---- figures default-ignored; manuscript figures are re-included below ----
+*.png
+*.tga
+
+# ---- LaTeX build artifacts (main.pdf IS tracked; see below) ----
+*.aux
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+*.toc
+*.log
+manuscript/*.log
+
+# ---- python / notebooks / OS cruft ----
+__pycache__/
+*.pyc
+*.egg-info/
+.ipynb_checkpoints/
+tmp/
+.DS_Store
+
+# ============================================================
+# Tracked exceptions (committed despite the rules above)
+# ============================================================
+# the living manuscript: its figures and the built PDF
+!manuscript/figures/
+!manuscript/figures/.gitkeep
+!manuscript/figures/FIGURES.md
+!manuscript/figures/*.png
+!manuscript/figures/*.pdf
+!manuscript/main.pdf
+
+# canonical inputs + worked example travel with the repo for reproducibility (small)
+!pfemp1/data/*.pdb
+!bindcraft_8vdl_example/**/*.pdb
+!bindcraft_8vdl_example/*.csv
+!bindcraft_8vdl_example/*.tcl
+!bindcraft_8vdl_example/*.gif

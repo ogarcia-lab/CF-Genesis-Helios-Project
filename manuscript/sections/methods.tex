@@ -1,0 +1,59 @@
+\section{Methods}
+\label{sec:methods}
+
+This section records the methodological stack as it solidifies. Treat every entry as a default to
+be scrutinized per run, not a silent choice; update it when a decision changes.
+
+\subsection{Target and epitope}
+\label{sec:target}
+Primary target: \textbf{8VDL} --- HB3VAR03 CIDR$\alpha$1.4 domain with the C7 Fab (chain~C = CIDR
+antigen, chains~H/L = C7 antibody; \texttt{pfemp1/data/8VDL.pdb}). The conserved EPCR-binding
+epitope is chain~C residues \textbf{651--670}, sequence \texttt{FDSFFFQVIYKFNEGEAKWN} (one
+contiguous island).
+
+\paragraph{Epitope numbering.} The epitope is referenced under two numbering schemes across
+artifacts, both pointing at the same physical surface:
+\begin{itemize}
+  \item BindCraft worked example + VMD scripts (\texttt{bindcraft\_8vdl\_example/view\_*.tcl}):
+        target chain \texttt{A}, epitope resids \texttt{80 81 92}, binder chain \texttt{B}.
+  \item Scaffold pipeline (\texttt{pfemp1/run\_pfemp1\_scaffold/}): 8VDL chain \texttt{C}, epitope
+        resids \texttt{651--670}.
+\end{itemize}
+Always confirm which scheme an artifact uses before selecting residues.
+
+\subsection{Generative design}
+\label{sec:generate}
+Three engines, all run on Gemini (Slurm GPU jobs):
+\begin{itemize}
+  \item \textbf{BindCraft} --- AlphaFold2-multimer-based binder hallucination: backprop through
+        the folding model to find a sequence whose predicted co-fold with the target forms a good
+        interface at chosen hotspot residues.
+  \item \textbf{RFdiffusion3 + ProteinMPNN} --- diffuse a backbone against the target, then
+        inverse-fold it with ProteinMPNN to assign a sequence. This is the recipe in the local
+        \texttt{run\_pfemp1\_scaffold} pipeline.
+  \item \textbf{Latent-X} --- latent-space/diffusion generator run off-cluster; outputs ingested
+        as CSVs (not invoked from this repo).
+\end{itemize}
+Scaffold length used in the worked runs is 103~aa \texttt{[verify]} (matches the BindCraft example).
+
+\subsection{Structural validation}
+\label{sec:validate}
+Candidate binder:target complexes are refolded with \textbf{AlphaFold3} and scored on per-residue
+and per-interface confidence (pLDDT, PAE, pTM, ipTM). Designs that the folding model does not
+believe will pack as the generator claimed (e.g.\ low interface ipTM) are dropped before the
+library step. The BindCraft example CSV (\texttt{bindcraft-example-twovw.csv}) additionally carries
+Rosetta-style interface metrics (shape complementarity, $\Delta$G, $\Delta$SASA, interface
+H-bonds, unsatisfied H-bonds, packstat).
+
+\subsection{Visualization}
+\label{sec:viz}
+VMD scripts in \texttt{bindcraft\_8vdl\_example/} align all designs on the target CA atoms, recenter
+on the epitope residues, and render a cycling overlay (\texttt{view\_minibinders.tcl} $\rightarrow$
+\texttt{minibinders.gif}); \texttt{view\_one\_epitope.tcl} shows a single design. GIF assembly uses
+ImageMagick (\texttt{magick}/\texttt{convert}).
+
+\subsection{Compute and provenance}
+\label{sec:compute}
+Stage and analyze locally; run generation/folding on \textbf{Gemini} (Slurm). Large outputs live on
+\texttt{/tgen\_labs} and are gitignored. Record for every run: command, tool version, target/epitope,
+hotspot residues, seeds, queue, and Slurm job id. Unrecorded $\Rightarrow$ not reproducible.

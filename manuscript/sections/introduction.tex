@@ -1,0 +1,39 @@
+\section{Introduction}
+\label{sec:intro}
+
+Malaria caused by \textit{Plasmodium falciparum} remains a major global health burden. Much of
+the severe pathology arises from PfEMP1 (\textit{P.\ falciparum} erythrocyte membrane protein 1),
+a family of large ($\sim$200--350~kDa) variant surface antigens encoded by the $\sim$60-member
+\textit{var} gene family. The parasite exports PfEMP1 to the surface of infected red blood cells
+(RBCs) and expresses one variant at a time, switching between them to evade host antibodies --- a
+form of antigenic variation. PfEMP1's extracellular DBL and CIDR domains mediate
+\textbf{cytoadherence}: they bind host endothelial receptors (EPCR, CD36, ICAM-1; CSA in placental
+malaria), causing infected RBCs to sequester in small vessels rather than circulate and be cleared
+by the spleen. Sequestration underlies cerebral, placental, and other severe disease.
+
+\paragraph{The opportunity.} Despite extensive surface diversity, the residues PfEMP1 uses to
+engage host receptors are functionally constrained --- they cannot vary freely without breaking
+binding. Broadly inhibitory antibodies from naturally exposed individuals confirm that conserved,
+antigenically vulnerable surfaces exist on the CIDR domains. If we can design binders against
+those conserved hotspots, a single agent could recognize many PfEMP1 variants and block
+cytoadherence, complementing antimalarial drugs by preventing sequestration rather than targeting
+replication.
+
+\paragraph{Hypothesis.} By designing and experimentally screening a large panel of minibinders
+targeted to conserved CIDR residues, it should be possible to identify candidates whose breadth
+and potency match or exceed recently characterized broadly inhibitory antibodies.
+
+\paragraph{Approach.} Generate de novo binders (BindCraft, RFdiffusion3 + ProteinMPNN, and/or
+Latent-X) against conserved residues of a PfEMP1 CIDR domain; validate by refolding each
+binder:target complex with AlphaFold3 and filtering on confidence/interface metrics; and assay
+binding against a panel of diverse CIDR variants in vitro via the PepSeq programmable display
+platform. The primary structural target is \textbf{8VDL} (HB3VAR03 CIDR$\alpha$1.4 domain in
+complex with the C7 Fab), whose conserved EPCR-binding epitope is chain~C residues 651--670
+(\texttt{FDSFFFQVIYKFNEGEAKWN}).
+
+\paragraph{Scope of this repository.} This repo is a personal scaffold/exploration slice. The
+production design-and-library pipeline lives in the upstream \texttt{epibind-experiments} repository
+on the Gemini HPC cluster, which runs two independent campaigns (a peptide:MHC arm and this PfEMP1
+arm) over shared generative and library-assembly tooling. Here we hold a worked BindCraft example
+on 8VDL and a self-contained RFD3$\rightarrow$ProteinMPNN$\rightarrow$AF3 scaffold pipeline for the
+conserved epitope.

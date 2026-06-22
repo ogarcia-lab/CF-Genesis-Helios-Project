@@ -1,0 +1,26 @@
+\section{Run log}
+\label{sec:runlog}
+
+Chronological record of what was run, what came out, and what it changed. Newest entries at the
+bottom. Each entry: date, what was done, inputs/command, result, and the decision it drove.
+
+\subsection*{2026-06-22 --- Repository and notebook set up}
+Initialized this directory as a git repository and stood up the living manuscript
+(\texttt{manuscript/main.pdf}). Imported two pre-existing artifacts:
+\begin{itemize}
+  \item \texttt{bindcraft\_8vdl\_example/} --- a worked BindCraft run against 8VDL: four design
+        PDBs, \texttt{bindcraft-example-twovw.csv} (full design-metrics table), and VMD
+        visualization scripts producing \texttt{minibinders.gif}.
+  \item \texttt{pfemp1/} --- the PfEMP1 arm: the 8VDL crystal structure and the self-contained
+        \texttt{run\_pfemp1\_scaffold} RFD3$\rightarrow$ProteinMPNN$\rightarrow$AF3 pipeline
+        (still zipped), plus the project rationale documents.
+\end{itemize}
+No designs generated or analyzed yet in this repo. Next: unpack and review the scaffold pipeline,
+and decide the first conserved-hotspot definition to design against.
+
+% Template for new entries:
+% \subsection*{YYYY-MM-DD --- short title}
+% What: ...
+% Command/inputs: ...
+% Result: ... (numbers trace to a file; figures via figures/FIGURES.md; flag [verify])
+% Decision: ...
