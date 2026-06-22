@@ -1,0 +1,191 @@
+% Git cheatsheet for the CF-Genesis-Helios-Project intern.
+% Build:  tectonic git_cheatsheet.tex   ->  git_cheatsheet.pdf
+\documentclass[11pt]{article}
+
+\usepackage[margin=0.9in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{listings}
+
+\definecolor{codebg}{gray}{0.96}
+\definecolor{codeframe}{gray}{0.80}
+\definecolor{cmd}{rgb}{0.10,0.30,0.55}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framesep=6pt,
+  xleftmargin=6pt,
+  xrightmargin=6pt,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true,
+  aboveskip=8pt,
+  belowskip=8pt,
+}
+
+% inline command shortcut
+\newcommand{\cmd}[1]{\texttt{\textcolor{cmd}{#1}}}
+
+\titlespacing*{\section}{0pt}{12pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{2pt}
+\setlist{nosep, leftmargin=1.4em, topsep=2pt}
+
+\title{\vspace{-1.2cm}Git cheatsheet\\[2pt]\large CF-Genesis-Helios-Project}
+\author{}
+\date{\vspace{-1.6em}\small Repo: \url{https://github.com/ogarcia-lab/CF-Genesis-Helios-Project}}
+
+\begin{document}
+\maketitle
+\vspace{-1.2em}
+
+\noindent A practical guide for working with this repository on your \textbf{laptop} and on
+\textbf{Gemini} (the HPC cluster). No prior git experience assumed.
+
+\section{The mental model (read this once)}
+Git tracks the history of a folder of files. GitHub is a website that hosts a shared copy of that
+history so several people (and several machines) can sync to it.
+\begin{itemize}
+  \item \textbf{Repository (``repo'')} --- the project folder, plus its full history of changes.
+  \item \textbf{Remote} --- the shared copy on GitHub. Ours is named \cmd{origin}.
+  \item \textbf{Clone} --- make a local copy of the repo on a machine (once per machine).
+  \item \textbf{Commit} --- a saved snapshot of your changes, with a message. Local until you push.
+  \item \textbf{Push} --- upload your commits to GitHub so others can see them.
+  \item \textbf{Pull} --- download other people's commits from GitHub into your local copy.
+  \item \textbf{Branch} --- a parallel line of work. The default branch here is \cmd{main}.
+\end{itemize}
+The everyday loop is \textbf{pull $\rightarrow$ edit $\rightarrow$ commit $\rightarrow$ push.}
+Pull before you start, push when you pause. GitHub is the hub: your laptop and Gemini never talk to
+each other directly --- they sync \emph{through} GitHub.
+
+\section{One-time setup on a machine}
+Do this once on your laptop, and once on Gemini.
+\begin{lstlisting}
+git config --global user.name  "Olivia Garcia"
+git config --global user.email "you@example.com"   # your GitHub email
+\end{lstlisting}
+
+\subsection{Logging in to GitHub}
+GitHub will not accept your account password on the command line --- you need either the GitHub CLI
+or a Personal Access Token (PAT).
+
+\noindent\textbf{Easiest (laptop): GitHub CLI.} Install \cmd{gh} (\url{https://cli.github.com}), then:
+\begin{lstlisting}
+gh auth login        # GitHub.com -> HTTPS -> login with browser
+\end{lstlisting}
+This stores your credentials so \cmd{git pull}/\cmd{git push} just work.
+
+\noindent\textbf{On Gemini (no browser): Personal Access Token.}
+\begin{enumerate}
+  \item On GitHub: \textbf{Settings $\rightarrow$ Developer settings $\rightarrow$ Personal access
+        tokens $\rightarrow$ Tokens (classic) $\rightarrow$ Generate new token}. Tick the
+        \cmd{repo} scope. Copy the token (shown once).
+  \item The first time you \cmd{git push}, git asks for username + password. Enter your GitHub
+        username, and \textbf{paste the token as the password.}
+  \item Cache it so you are not asked every time:
+\begin{lstlisting}
+git config --global credential.helper store        # saves to ~/.git-credentials (plain text)
+# on a shared cluster, prefer a timed cache instead:
+git config --global credential.helper 'cache --timeout=3600'
+\end{lstlisting}
+\end{enumerate}
+
+\section{Getting the repo onto a machine (clone)}
+Once per machine, in the directory where you keep projects.
+\begin{lstlisting}
+cd ~/projects
+git clone https://github.com/ogarcia-lab/CF-Genesis-Helios-Project.git
+cd CF-Genesis-Helios-Project
+\end{lstlisting}
+On \textbf{Gemini}, do the same after \cmd{ssh}-ing in --- clone into your workspace, \textbf{not}
+into a \cmd{/tgen\_labs} data directory.
+
+\section{The everyday workflow}
+\begin{lstlisting}
+git pull                      # 1. get the latest from GitHub
+# ... edit files, add scripts, update the manuscript ...
+git status                    # 2. which files changed
+git diff                      #    exact line-by-line changes (q to quit)
+git add path/to/file          # 3. stage one file...
+git add .                     #    ...or everything changed in this folder & below
+git commit -m "Add hotspot residue analysis for 8VDL"   # 4. save a snapshot
+git push                      # 5. send it to GitHub
+\end{lstlisting}
+\textbf{Commit messages:} one short, specific line saying what you did (``Add EPCR contact figure'',
+``Fix epitope residue numbering''). They become the project's history.\\
+\textbf{How often:} commit small logical chunks often; push whenever you want others (or your other
+machine) to see your work or to back it up.
+
+\section{Working on two machines (laptop $\leftrightarrow$ Gemini)}
+Write/analyze on your laptop, run heavy jobs on Gemini.
+\begin{itemize}
+  \item \textbf{Before editing on either machine:} \cmd{git pull} first.
+  \item \textbf{After finishing on either machine:} \cmd{commit} and \cmd{push}.
+\end{itemize}
+Treat GitHub as the single source of truth. Pull-before and push-after keeps the two machines in
+sync and avoids conflicts.
+
+\section{What does NOT go in git}
+This repo is for \textbf{code, scripts, the manuscript, small inputs, and notes}. It is \textbf{not}
+for large data.
+\begin{itemize}
+  \item Big outputs (PDB/CIF ensembles, parquet, trajectories, AlphaFold outputs) live on
+        \cmd{/tgen\_labs} and are deliberately ignored by git (see \cmd{.gitignore}). Never
+        \cmd{git add} them.
+  \item If \cmd{git status} shows a huge file you did not expect, stop and ask --- don't commit it.
+\end{itemize}
+Rule of thumb: if you could regenerate it by running a script, it probably doesn't belong in git ---
+the \emph{script} does.
+
+\section{Branches (optional, once you're comfortable)}
+For experiments you're unsure about, work on a branch instead of \cmd{main}:
+\begin{lstlisting}
+git checkout -b my-experiment     # create and switch to a new branch
+# ... edit, add, commit as usual ...
+git push -u origin my-experiment  # publish the branch to GitHub
+\end{lstlisting}
+On GitHub you can then open a \textbf{Pull Request} to merge it into \cmd{main} after review. Get
+back to the main line with \cmd{git checkout main}.
+
+\section{When something looks wrong}
+\begin{itemize}
+  \item \textbf{First thing, always:} \cmd{git status} --- it tells you the state.
+  \item \textbf{``Updates were rejected'' on push} --- usually means: \cmd{git pull} first, then push.
+  \item \textbf{``Local changes would be overwritten by merge''} --- commit your edits
+        (\cmd{git add} + \cmd{git commit}) or \cmd{git stash} them, then \cmd{git pull}.
+  \item \textbf{Merge conflict} (two people edited the same lines) --- git marks the spots with
+        \cmd{<<<<<<<}, \cmd{=======}, \cmd{>>>>>>>}. Edit the file to the version you want, delete
+        the markers, then \cmd{git add} the file and \cmd{git commit}. Normal and fixable --- ask if
+        unsure.
+\end{itemize}
+When in doubt: run \cmd{git status}, and don't \cmd{--force} anything unless someone who knows the
+repo tells you to. Force-push can erase other people's work.
+
+\section{Quick reference}
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{I want to\ldots} & \textbf{Command} \\
+\midrule
+Copy the repo to this machine & \cmd{git clone <repo-url>} \\
+Get the latest changes        & \cmd{git pull} \\
+See what I changed            & \cmd{git status} then \cmd{git diff} \\
+Save my changes locally       & \cmd{git add .} then \cmd{git commit -m "message"} \\
+Upload my changes             & \cmd{git push} \\
+See recent history            & \cmd{git log --oneline} \\
+Make a new branch             & \cmd{git checkout -b branch-name} \\
+Switch back to main           & \cmd{git checkout main} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\small Build the project's living lab-notebook PDF (after \cmd{cd manuscript}):
+\cmd{tectonic main.tex} $\rightarrow$ \cmd{main.pdf}.
+
+\end{document}
