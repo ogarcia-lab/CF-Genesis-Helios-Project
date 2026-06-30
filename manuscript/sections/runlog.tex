@@ -82,6 +82,21 @@ one missing input; will not be invented). Full run once it lands:
 $21{,}759 \times 42 = 913{,}878$ AF3 folds ($\sim$9{,}140 array tasks of 100) --- confirm GPU
 allocation before launch. \textbf{Decision:} pipeline ready; blocked only on the variant panel.
 
+\subsection*{2026-06-30 --- Variant panel landed; breadth screen fully specified}
+Received the CIDR panel (\texttt{pfemp1/data/variants/CIDR\_panels.xlsx}, from John). One row
+per variant with three nested membership columns and the antigen \texttt{sequence}:
+\textbf{panel42} (the CHM-paper 42-variant breadth set --- John's ipTM$>0.85$ metric), panel30
+(Luminex; 28 non-NA rows despite the name), and panel6 (the 6 variants at Tgen for PepSeq). All
+50 rows carry sequences; these are full CIDR domains ($\sim$247--349~aa), spanning 13 subclasses
+(CIDR$\alpha$1.1--$\alpha$1.8, $\alpha$3.1, $\alpha$3.5), of which 7 are the CIDR$\alpha$1.4
+(8VDL/EPCR) class the designs target. \texttt{panel\_xlsx\_to\_fasta.py} converts the workbook to
+\texttt{inputs/variants/panel.fasta} (42 records; ids sanitized, collision-checked). Emit verified
+on the real panel: chain~A = variant ($\sim$258~aa), chain~B = binder (103~aa). \textbf{Decision:}
+all inputs are now in the repo; the full run is $21{,}759 \times 42 = 913{,}878$ folds and is one
+command on Gemini (\texttt{./submit\_breadth.sh --go}). Because the variants are full domains (not
+the 20-mer epitope), per-fold cost is higher than a fragment screen --- budget toward the upper end
+of the $\sim$6--12 day estimate and watch the first array task's timing.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...

@@ -67,6 +67,10 @@ python3 scripts/lx_to_binders_csv.py --lx ../data/lx/LX_20260626.csv.zip --out i
 # python3 scripts/pdb_to_binders_csv.py \
 #     --pdb_glob '../../bindcraft_8vdl_example/*.pdb' --chain B --out inputs/binders.csv
 
+# 0b. variant panel -> panel.fasta (the 42 CIDR variants, from CIDR_panels.xlsx)
+python3 scripts/panel_xlsx_to_fasta.py --xlsx ../data/variants/CIDR_panels.xlsx \
+    --panel 42 --out inputs/variants/panel.fasta
+
 # 1. emit one two-chain AF3 JSON per (binder, variant) pair  [local, no GPU]
 python3 scripts/emit_af3_jsons.py \
     --binders  inputs/binders.csv \
