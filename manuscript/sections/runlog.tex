@@ -113,6 +113,17 @@ million-file directory, no repeated globbing. \texttt{submit\_breadth.sh} drops 
 a task's slice materializes exactly its 100 JSONs. \textbf{Decision:} this is the run architecture
 for the full $913{,}878$-fold screen.
 
+\subsection*{2026-06-30 --- Breadth screen launched; measured AF3 batch timing}
+Submitted the full array on Gemini (\texttt{./submit\_breadth.sh --go}; $9{,}139$ tasks, \texttt{\%50}
+throttle). Tasks queue and run as GPUs free up. \textbf{Measured:} each 100-fold task takes
+\textbf{$\sim$2~h} ($\sim$1.2~min/fold for these $\sim$360-residue complexes), comfortably inside
+the 4~h limit ($2\times$ headroom, so little \texttt{TIMEOUT} risk). \textbf{Result:} at \texttt{\%50}
+(up to 50 concurrent tasks) throughput is $\sim$2{,}500~folds/h, so the full $913{,}878$-fold screen
+is \textbf{$\sim$15~days} wall-clock if 50 GPUs stay held --- this supersedes the earlier rough
+$\sim$6--12~day guess. \textbf{Decision:} keep \texttt{-t 4:00:00} and \texttt{CHUNK\_SIZE=100}; the
+\texttt{\%}-throttle is the speed lever (\texttt{\%100} would roughly halve wall-clock to $\sim$7--8~d
+if fair-share allows), traded against being a good cluster citizen.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...
