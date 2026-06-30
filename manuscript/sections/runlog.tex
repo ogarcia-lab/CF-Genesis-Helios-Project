@@ -52,6 +52,36 @@ $-574$ offset), and re-rendered headless with VMD
 now-correctly highlighted F655/F656/E666 hotspot. \texttt{minibinders.gif} updated.
 \textbf{Decision:} viz numbering issue closed.
 
+\subsection*{2026-06-30 --- Built the AF3 cross-variant breadth screen; ingested the LX dump}
+Stood up \texttt{pfemp1/af3\_breadth/}, an AlphaFold3 pipeline that folds each candidate
+minibinder against a panel of PfEMP1 variants and ranks designs by \emph{breadth} of binding
+--- the decision artifact for which designs to put on the DP4 PepSeq array. It mirrors the
+\texttt{run\_pfemp1\_scaffold}/episcaf AF3 convention exactly (container
+\texttt{alphafold\_3.0.1.sif}, \texttt{/ref\_genomes} models, single-sequence
+\texttt{--norun\_data\_pipeline}, seed~1, gpu-v100 + XLA, \texttt{\_DONE} resume) with one
+change: those folded the monomer for refold RMSD; here we fold the \emph{two-chain complex}
+(chain~A = variant, chain~B = binder) and read the interface ipTM. Stages: \texttt{emit\_af3\_jsons.py}
+(binders\,$\times$\,variants $\rightarrow$ JSONs + manifest) $\rightarrow$ \texttt{hpc/af3\_array.sbatch}
+(one container launch per 100-JSON task, model loads once, GPU stays busy) $\rightarrow$
+\texttt{extract\_iptm.py} (one long CSV of ipTM/chain-pair ipTM/PAE) $\rightarrow$
+\texttt{summarize\_breadth.py} (binder\,$\times$\,variant matrix + breadth ranking + DP4 pick list).
+Smoke-tested the full emit$\rightarrow$extract$\rightarrow$summarize chain locally on synthetic AF3 outputs.
+
+\textbf{Selection metric (from John, 2026-06-26, matching last round):} rank designs by
+\emph{how many of the 42 CIDR variants give AF3 ipTM $> 0.85$} (the \texttt{n\_bound} column at
+\texttt{--threshold 0.85}), then take the top \textasciitilde10{,}000 to fill DP4. The threshold
+is last round's value, to be re-checked against this round's score distribution before committing
+the list.
+
+\textbf{Inputs.} Imported the Latent-X dump \texttt{pfemp1/data/lx/LX\_20260626.csv.zip} (gitignored;
+provenance in \texttt{pfemp1/data/lx/README.md}): 484{,}105 generations, \textbf{21{,}759 pass}
+LX filters (\texttt{passes==TRUE}), all 103~aa. \texttt{lx\_to\_binders\_csv.py} filters these to
+\texttt{inputs/binders.csv} (\texttt{uuid,sequence}; 21{,}759 rows, committed as the canonical
+screened list). Pending: \texttt{inputs/variants/panel.fasta}, the 42 CIDR variant sequences (the
+one missing input; will not be invented). Full run once it lands:
+$21{,}759 \times 42 = 913{,}878$ AF3 folds ($\sim$9{,}140 array tasks of 100) --- confirm GPU
+allocation before launch. \textbf{Decision:} pipeline ready; blocked only on the variant panel.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...

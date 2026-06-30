@@ -14,8 +14,18 @@ into Methods when it solidifies.
   \item \textbf{Epitope numbering reconciliation.} Map the BindCraft example numbering
         (chain~A \texttt{80/81/92}) to the 8VDL crystal numbering (chain~C \texttt{651--670})
         explicitly, so residue selections are unambiguous across tools. \texttt{[verify]}
-  \item \textbf{Breadth assay design.} Which CIDR variants make up the cross-reactivity panel, and
-        what PepSeq readout defines a ``broad'' hit?
+  \item \textbf{Breadth assay design.} The cross-reactivity panel is the 42 CIDR variants; the
+        AF3 breadth screen (\texttt{pfemp1/af3\_breadth/}) ranks designs by the count of variants
+        with ipTM $> 0.85$ (last round's metric). Open: re-confirm the $0.85$ threshold against this
+        round's score distribution, and what PepSeq readout defines a ``broad'' hit downstream.
+  \item \textbf{Representative sampling by clustering.} To avoid spending DP4 slots (and AF3
+        compute) on near-duplicates, cluster and pick representatives rather than ranking raw.
+        Open: cluster on the \emph{minibinder} side (sequence/structure of the 21{,}759 LX designs,
+        so the selected \textasciitilde10k spans design space) and/or the \emph{CIDR} side (so the
+        42-variant panel covers the repertoire without redundancy)? Decide the clustering features
+        (sequence identity vs structural), the method/cutoff, and whether it gates the AF3 screen
+        (cluster first, fold representatives) or post-processes it (fold all, then diversify the
+        top-ranked). \texttt{[verify]}
   \item \textbf{Generator choice.} BindCraft vs RFD3+ProteinMPNN vs Latent-X for this target ---
         which produces the best AF3-validated interface at the conserved hotspot, and at what yield?
   \item \textbf{Relationship to the upstream pipeline.} How should work here feed back into

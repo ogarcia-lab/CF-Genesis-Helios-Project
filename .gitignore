@@ -6,6 +6,12 @@
 *.h5
 *.parquet
 
+# ---- large inbound design dumps (raw upstream data; canonical copy on /tgen_labs,
+#      provenance recorded in pfemp1/data/lx/README.md; derived binders.csv IS tracked) ----
+pfemp1/data/lx/*.zip
+pfemp1/data/lx/*.csv
+LX_*.csv*                 # safety: ignore the raw LX dump even if left at repo root
+
 # ---- slurm ----
 *.out
 *.err

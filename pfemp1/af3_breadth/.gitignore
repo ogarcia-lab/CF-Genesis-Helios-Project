@@ -1,0 +1,9 @@
+# Keep the pipeline (scripts/, hpc/, README, *.example.*) AND the small canonical
+# inputs (binders.csv = the 21,759 screened LX designs; variants/panel.fasta = the 42
+# CIDR variants) in git, so the repo records exactly what was screened.
+# Keep big RUN artifacts OUT — they live on /tgen_labs per the project contract.
+
+# AF3 run dirs (hundreds of thousands of JSONs, outputs, staged inputs, slurm logs)
+05_af3/
+06_metrics/
+logs/
