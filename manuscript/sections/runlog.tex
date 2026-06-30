@@ -97,6 +97,20 @@ command on Gemini (\texttt{./submit\_breadth.sh --go}). Because the variants are
 the 20-mer epitope), per-fold cost is higher than a fragment screen --- budget toward the upper end
 of the $\sim$6--12 day estimate and watch the first array task's timing.
 
+\subsection*{2026-06-30 --- Re-architected the breadth screen to self-emitting array tasks}
+The first attempt pre-emitted one JSON per pair into a single directory, then each fold task
+\texttt{find}-globbed it. At $\sim$914k pairs that is slow to write and, worse, re-listing a
+million-file directory on every one of $\sim$9{,}100 tasks hammers the shared filesystem.
+Replaced it: the only up-front step now writes a slim manifest (pred\_id $\rightarrow$
+binder/variant, 3 columns, all $\sim$914k rows in \textbf{$\sim$1.5\,s}); each Slurm array task
+then computes its own pair-index slice and \emph{self-emits only its $\sim$100 JSONs}
+(\texttt{emit\_af3\_jsons.py --start/--count}) before folding them in one container launch. No
+million-file directory, no repeated globbing. \texttt{submit\_breadth.sh} drops the giant emit
+(now $\sim$2\,s end-to-end) and the driver/sbatch pre-create \texttt{logs/} so Slurm's
+\texttt{-o logs/...} works. Verified locally: manifest-only, sliced, and full emit modes agree;
+a task's slice materializes exactly its 100 JSONs. \textbf{Decision:} this is the run architecture
+for the full $913{,}878$-fold screen.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...

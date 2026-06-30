@@ -3,12 +3,15 @@
 #
 #   git pull
 #   cd pfemp1/af3_breadth
-#   ./submit_breadth.sh          # emits the binder x variant JSONs, prints the sbatch line
-#   ./submit_breadth.sh --go     # ...and actually submits the throttled array
+#   ./submit_breadth.sh          # writes the manifest, prints the sbatch line
+#   ./submit_breadth.sh --go     # ...and submits the throttled array
 #
-# It only emits JSONs that don't exist yet, and the array skips finished folds (_DONE),
-# so it's safe to re-run after a partial run. Knobs via env: THROTTLE (max concurrent
-# array tasks, default 50), SEED (AF3 seed, default 1), BINDERS / PANEL (input paths).
+# No million-file pre-emit: each array task materializes only its own ~100 JSONs by pair
+# index (see hpc/af3_array.sbatch). This step just writes the manifest (the pred_id ->
+# binder/variant map that extract_iptm.py reads) and computes the array size. The array
+# skips finished folds (_DONE / output CIF), so it's safe to re-run after a partial run.
+# Knobs via env: THROTTLE (max concurrent tasks, default 50), SEED (default 1),
+# BINDERS / PANEL (input paths).
 set -euo pipefail
 cd "$(dirname "$0")"   # -> pfemp1/af3_breadth/
 
@@ -18,25 +21,26 @@ THROTTLE="${THROTTLE:-50}"
 SEED="${SEED:-1}"
 
 [[ -f "$BINDERS" ]] || { echo "ERROR: missing $BINDERS  (build it: scripts/lx_to_binders_csv.py)"; exit 1; }
-[[ -f "$PANEL"   ]] || { echo "ERROR: missing $PANEL  (drop the 42-variant panel FASTA here first)"; exit 1; }
+[[ -f "$PANEL"   ]] || { echo "ERROR: missing $PANEL  (build it: scripts/panel_xlsx_to_fasta.py)"; exit 1; }
 
 # Slurm opens the #SBATCH -o logs/... files BEFORE the job script runs, so logs/ must exist
 # at submit time (the in-script mkdir is too late for the array tasks' own stdout/err).
-mkdir -p logs
+mkdir -p logs 05_af3
 
-echo ">> emitting AF3 JSONs from $BINDERS x $PANEL (seed $SEED)"
+NB=$(python3 -c "import csv;print(sum(1 for _ in csv.reader(open('$BINDERS')))-1)")
+NV=$(grep -c '^>' "$PANEL")
+NPAIRS=$(( NB * NV ))
+N=$(( (NPAIRS + 99) / 100 ))
+
+echo ">> ${NB} binders x ${NV} variants = ${NPAIRS} pairs -> ${N} array tasks (100 folds each)"
+echo ">> writing manifest (fast; the pred_id -> binder/variant map)"
 python3 scripts/emit_af3_jsons.py \
-    --binders  "$BINDERS" \
-    --variants "$PANEL" \
-    --out_dir  05_af3/inputs \
-    --manifest 05_af3/inputs_manifest.csv \
-    --seed     "$SEED"
+    --binders "$BINDERS" --variants "$PANEL" \
+    --manifest 05_af3/inputs_manifest.csv --manifest-only
 
-N=$(python3 -c "import math,pathlib;print(math.ceil(len(list(pathlib.Path('05_af3/inputs').glob('*.json')))/100))")
 CMD="sbatch --array=1-${N}%${THROTTLE} hpc/af3_array.sbatch $(pwd)"
-
 echo
-echo ">> ${N} array tasks (100 folds each), throttled to ${THROTTLE} concurrent:"
+echo ">> throttled to ${THROTTLE} concurrent tasks:"
 echo "   ${CMD}"
 if [[ "${1:-}" == "--go" ]]; then
     echo ">> submitting..."

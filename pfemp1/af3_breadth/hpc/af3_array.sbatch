@@ -8,24 +8,25 @@
 #SBATCH -o logs/af3_breadth_%A_%a.out
 #SBATCH -e logs/af3_breadth_%A_%a.err
 
-# Minibinder x variant AF3 breadth screen -- array runner.
+# Minibinder x variant AF3 breadth screen -- self-emitting array runner.
 # Each (binder, variant) pair is one AF3 two-chain prediction; we read interface ipTM.
-# Designed for the LX-vs-42-CIDR scale (tens of thousands of binders x 42 variants =
-# hundreds of thousands of predictions).
 #
-# Each array task runs its CHUNK_SIZE JSONs through AF3 in ONE container launch via
-# --input_dir, so the model loads ONCE per task (not once per JSON) and the GPU stays busy.
-# (Launching the container per JSON reloads the model ~100x/task and idles the GPU between
-# loads -- HPC has flagged that. This is the episcaf_v2 stage04 fix.)
+# At the LX-vs-42-CIDR scale (~914k pairs) we do NOT pre-emit a million JSON files into one
+# directory (slow to write, and re-globbing it on every task hammers the shared FS). Instead
+# each task computes its own pair-index slice [START, START+CHUNK) and materializes only its
+# ~100 JSONs from the two small input lists (binders.csv, panel.fasta), then folds them in ONE
+# container launch (--input_dir) so the model loads once and the GPU stays busy.
+#
 # gpu-v100 needs the XLA flag + --flash_attention_implementation xla (no triton on cc 7.x).
 #
-# Usage (run from the breadth run dir, where 05_af3/inputs/*.json live):
-#   N=$(python3 -c "import math,pathlib;print(math.ceil(len(list(pathlib.Path('05_af3/inputs').glob('*.json')))/100))")
+# Usage (run from the breadth run dir = pfemp1/af3_breadth):
+#   mkdir -p logs
+#   NP=$(python3 -c "import csv;print(sum(1 for _ in csv.reader(open('inputs/binders.csv')))-1)")   # binders
+#   NV=$(grep -c '^>' inputs/variants/panel.fasta)                                                  # variants
+#   N=$(( (NP*NV + 99) / 100 ))
 #   sbatch --array=1-$N%50 hpc/af3_array.sbatch $(pwd)
-# The %50 caps concurrently-RUNNING tasks (here 50 GPUs at once) so a ~9,000-task / ~900k-fold
-# run doesn't monopolize Gemini -- tune to your fair-share/allocation. At ~3-6k folds/h a full
-# 913,878-fold run is ~6-12 days wall-clock; the %-throttle trades a bit of that for being a
-# good cluster citizen. Safe to resubmit: a pair is skipped if its CIF (or _DONE flag) exists.
+# (submit_breadth.sh does all of this for you.) Safe to resubmit: a pair is skipped if its
+# output CIF (or _DONE flag) already exists.
 
 set -euo pipefail
 
@@ -35,42 +36,52 @@ export SINGULARITYENV_XLA_FLAGS="--xla_disable_hlo_passes=custom-kernel-fusion-r
 RUN_DIR="${1:?usage: sbatch --array=1-N hpc/af3_array.sbatch <run_dir>}"
 RUN_DIR="$(python3 -c "import os; print(os.path.abspath('${RUN_DIR}'))")"
 
-IN_DIR="${RUN_DIR}/05_af3/inputs"
+BINDERS="${BINDERS:-${RUN_DIR}/inputs/binders.csv}"
+PANEL="${PANEL:-${RUN_DIR}/inputs/variants/panel.fasta}"
+SEED="${SEED:-1}"
+EMIT="${RUN_DIR}/scripts/emit_af3_jsons.py"
+
 OUT_ROOT="${RUN_DIR}/05_af3/outputs"
 STAGE_ROOT="${RUN_DIR}/05_af3/_task_inputs"
-LOG_DIR="${RUN_DIR}/logs"
-mkdir -p "${OUT_ROOT}" "${STAGE_ROOT}" "${LOG_DIR}"
+mkdir -p "${OUT_ROOT}" "${STAGE_ROOT}" "${RUN_DIR}/logs"
 
 CHUNK_SIZE=100
 TASK_ID="${SLURM_ARRAY_TASK_ID}"
-START=$(( (TASK_ID - 1) * CHUNK_SIZE + 1 ))
-END=$(( TASK_ID * CHUNK_SIZE ))
+START=$(( (TASK_ID - 1) * CHUNK_SIZE ))     # 0-based pair index
 
-echo "HOST     = $(hostname)"
-echo "TASK_ID  = ${TASK_ID}"
-echo "CHUNK    = ${START}-${END}"
+echo "HOST=$(hostname)  TASK=${TASK_ID}  PAIR_SLICE=[${START}, ${START}+${CHUNK_SIZE})"
 
-mapfile -t JSON_FILES < <(find "${IN_DIR}" -maxdepth 1 -name "*.json" | sort | sed -n "${START},${END}p")
-[[ ${#JSON_FILES[@]} -eq 0 ]] && { echo "No JSONs for task ${TASK_ID}, exiting"; exit 0; }
-
-# Stage only the not-yet-done JSONs into a per-task dir. AF3 writes output to
-# OUT_ROOT/<name lowercased>/, so a pair is "done" if that dir already holds a model CIF
-# (also honor the old per-JSON _DONE flag).
+# 1. materialize just this task's JSONs from the two small lists (no global emit).
 STAGE_DIR="${STAGE_ROOT}/task_${TASK_ID}"
 rm -rf "${STAGE_DIR}"; mkdir -p "${STAGE_DIR}"
+python3 "${EMIT}" \
+    --binders  "${BINDERS}" \
+    --variants "${PANEL}" \
+    --out_dir  "${STAGE_DIR}" \
+    --start    "${START}" \
+    --count    "${CHUNK_SIZE}" \
+    --seed     "${SEED}"
+
+shopt -s nullglob
+staged=( "${STAGE_DIR}"/*.json )
+if [[ ${#staged[@]} -eq 0 ]]; then
+    echo "No pairs for task ${TASK_ID} (past the end), exiting"; rm -rf "${STAGE_DIR}"; exit 0
+fi
+
+# 2. drop already-finished pairs (AF3 writes OUT_ROOT/<name lowercased>/; honor old _DONE too).
 n_todo=0
-for JSON_PATH in "${JSON_FILES[@]}"; do
-    PRED_ID="$(basename "${JSON_PATH}" .json)"   # already lowercase from the emitter
+for JSON_PATH in "${staged[@]}"; do
+    PRED_ID="$(basename "${JSON_PATH}" .json)"   # already lowercase
     if compgen -G "${OUT_ROOT}/${PRED_ID}/"'*.cif' > /dev/null 2>&1 || [[ -f "${OUT_ROOT}/${PRED_ID}/_DONE" ]]; then
-        continue
+        rm -f "${JSON_PATH}"
+    else
+        n_todo=$((n_todo+1))
     fi
-    ln -sf "${JSON_PATH}" "${STAGE_DIR}/${PRED_ID}.json"
-    n_todo=$((n_todo+1))
 done
-echo "TASK ${TASK_ID}: ${n_todo}/${#JSON_FILES[@]} to run; model loads once for the batch"
+echo "TASK ${TASK_ID}: ${n_todo}/${#staged[@]} to fold; model loads once for the batch"
 [[ ${n_todo} -eq 0 ]] && { echo "all already done"; rm -rf "${STAGE_DIR}"; exit 0; }
 
-# One container launch -> one model load -> all staged JSONs predicted, GPU busy throughout.
+# 3. one container launch -> one model load -> all staged JSONs predicted.
 singularity exec --nv \
     -B /home,/scratch,/tgen_labs,/ref_genomes \
     /tgen_labs/altin/alphafold3/containers/alphafold_3.0.1.sif \

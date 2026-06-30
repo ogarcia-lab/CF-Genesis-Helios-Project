@@ -18,12 +18,16 @@ model dir, single-sequence `--norun_data_pipeline` convention, array+`_DONE` res
 change: those folded the **monomer** (chain A) for refold RMSD; here we fold the **two-chain
 complex** (variant + binder) and score the A:B interface.
 
+At ~1M pairs there is **no upfront per-pair emit**: the only up-front step writes a slim
+manifest (the pred_id→binder/variant map, ~1.5 s), and each Slurm array task then self-emits
+*only its own 100 JSONs* by pair index and folds them. No million-file directory, no repeated
+globbing of it — both of which would hammer the shared filesystem.
+
 ```
-binders.csv  ──┐
-               ├─► emit_af3_jsons.py ─► 05_af3/inputs/*.json ─► af3_array.sbatch (Gemini, v100)
-panel.fasta  ──┘                       + inputs_manifest.csv          │
-                                                                      ▼
-                                                            05_af3/outputs/<pair>/
+binders.csv  ──┐   manifest-only ─► 05_af3/inputs_manifest.csv  (pred_id map, read by step 4)
+               ├─►
+panel.fasta  ──┘   af3_array.sbatch (Gemini, v100): each task emits its 100 JSONs by index,
+                                     folds them ─► 05_af3/outputs/<pair>/
                                                                       │
                                             extract_iptm.py ──► 06_metrics/iptm_long.csv
                                                                       │
@@ -71,18 +75,19 @@ python3 scripts/lx_to_binders_csv.py --lx ../data/lx/LX_20260626.csv.zip --out i
 python3 scripts/panel_xlsx_to_fasta.py --xlsx ../data/variants/CIDR_panels.xlsx \
     --panel 42 --out inputs/variants/panel.fasta
 
-# 1. emit one two-chain AF3 JSON per (binder, variant) pair  [local, no GPU]
+# 1. write the manifest (the pred_id -> binder/variant map; ~1.5 s for ~1M rows, no JSONs)
 python3 scripts/emit_af3_jsons.py \
     --binders  inputs/binders.csv \
     --variants inputs/variants/panel.fasta \
-    --out_dir  05_af3/inputs \
-    --manifest 05_af3/inputs_manifest.csv \
-    --seed 1
+    --manifest 05_af3/inputs_manifest.csv --manifest-only
 
-# 2. fold on Gemini (the emit step prints the exact array size N = ceil(pairs/100))
-#    %50 caps concurrent tasks so a ~900k-fold run doesn't monopolize the cluster
+# 2. fold on Gemini. Each array task self-emits ONLY its own 100 JSONs (by pair index) and
+#    folds them -- no million-file pre-emit, no re-globbing a huge dir. %50 caps concurrency.
 mkdir -p logs                       # Slurm opens -o logs/... before the job runs
-sbatch --array=1-N%50 hpc/af3_array.sbatch $(pwd)
+NB=$(python3 -c "import csv;print(sum(1 for _ in csv.reader(open('inputs/binders.csv')))-1)")
+NV=$(grep -c '^>' inputs/variants/panel.fasta)
+N=$(( (NB*NV + 99) / 100 ))
+sbatch --array=1-$N%50 hpc/af3_array.sbatch $(pwd)
 
 # 3. collect interface ipTM into one long table  [local or cluster]
 python3 scripts/extract_iptm.py \
