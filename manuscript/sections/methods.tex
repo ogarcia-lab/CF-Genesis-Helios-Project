@@ -44,10 +44,12 @@ Three engines, all run on Gemini (Slurm GPU jobs):
   \item \textbf{RFdiffusion3 + ProteinMPNN} --- diffuse a backbone against the target, then
         inverse-fold it with ProteinMPNN to assign a sequence. This is the recipe in the local
         \texttt{run\_pfemp1\_scaffold} pipeline.
-  \item \textbf{Latent-X} --- latent-space/diffusion generator run off-cluster; outputs ingested
-        as CSVs (not invoked from this repo).
+  \item \textbf{Latent-X} --- latent-space/diffusion generator run off-cluster; designs are
+        delivered as a CSV dump (e.g.\ \texttt{pfemp1/data/lx/}), filtered to the passing set, and
+        screened here for breadth (\S\ref{sec:breadth}).
 \end{itemize}
-Scaffold length used in the worked runs is 103~aa \texttt{[verify]} (matches the BindCraft example).
+Scaffold length in the worked runs is 103~aa --- the BindCraft example, and all 21{,}759 passing
+Latent-X designs.
 
 \subsection{Structural validation}
 \label{sec:validate}
@@ -57,6 +59,44 @@ believe will pack as the generator claimed (e.g.\ low interface ipTM) are droppe
 library step. The BindCraft example CSV (\texttt{bindcraft-example-twovw.csv}) additionally carries
 Rosetta-style interface metrics (shape complementarity, $\Delta$G, $\Delta$SASA, interface
 H-bonds, unsatisfied H-bonds, packstat).
+
+\subsection{Cross-variant breadth screen (design selection)}
+\label{sec:breadth}
+The decision the wet lab needs is \emph{which designs are worth synthesizing}. We answer it by
+breadth: fold every candidate minibinder against a panel of PfEMP1 variants with AlphaFold3 and
+rank by how many variants it is predicted to engage. Pipeline: \texttt{pfemp1/af3\_breadth/}.
+
+\paragraph{Inputs.} Binders --- the designs to screen, as \texttt{binder\_id,sequence}
+(\texttt{inputs/binders.csv}); for the first run, the \textbf{21{,}759} Latent-X designs that pass
+LX's filters (of 484{,}106 generations), all 103~aa. Variants --- the \textbf{42 CIDR} breadth
+panel (\texttt{inputs/variants/panel.fasta}), built by \texttt{panel\_xlsx\_to\_fasta.py} from
+\texttt{pfemp1/data/variants/CIDR\_panels.xlsx}, which also holds the nested panel30 (Luminex) and
+panel6 (the six at TGen for PepSeq) sets. Variants are full CIDR domains ($\sim$247--349~aa)
+spanning 13 subclasses (CIDR$\alpha$1.1--$\alpha$3.5), of which 7 are the CIDR$\alpha$1.4
+(8VDL/EPCR) class the designs target.
+
+\paragraph{Folding.} Each (binder, variant) pair is one AF3 \emph{two-chain} job --- chain~A =
+variant antigen, chain~B = minibinder --- run with the same convention as the rest of the stack
+(single-sequence MSA, \texttt{--norun\_data\_pipeline}, one diffusion sample, seed~1; gpu-v100 with
+the XLA flag). From each \texttt{summary\_confidences.json} we read the A:B interface \textbf{ipTM}
+(the global value and the off-diagonal \texttt{chain\_pair\_iptm}), the headline breadth metric.
+
+\paragraph{Selection metric.} Following the previous round (John), rank designs by the
+\textbf{number of the 42 variants with ipTM $> 0.85$} (the \texttt{n\_bound} column) and take the
+top $\sim$10{,}000 to fill the DP4 PepSeq array. The 0.85 threshold is inherited and
+\texttt{[verify]} --- re-check it against this round's score distribution before committing the
+list. Clustering to diversify the selected set, rather than ranking raw, is an open question
+(\S\ref{sec:open}); the working decision is to fold all pairs and diversify the top-ranked, not to
+gate the screen.
+
+\paragraph{Run architecture.} The full screen is $21{,}759 \times 42 = 913{,}878$ folds. Rather
+than pre-emit a million JSONs into one directory (slow, and re-globbed by every task), one fast
+step writes a slim manifest (pred\_id $\rightarrow$ binder/variant) and each Slurm array task
+self-emits only its own $\sim$100 JSONs by pair index, then folds them in one container launch
+(model loads once). One command on Gemini --- \texttt{submit\_breadth.sh} ($9{,}139$ tasks,
+concurrency-throttled). Outputs are collected by \texttt{extract\_iptm.py} (one long per-pair CSV)
+and \texttt{summarize\_breadth.py} (binder$\times$variant ipTM matrix + breadth ranking + DP4 pick
+list).
 
 \subsection{Visualization}
 \label{sec:viz}

@@ -1,6 +1,6 @@
 # Latent-X design dump — provenance
 
-**File:** `LX_20260626.csv.zip` (77 MB zip → 176 MB CSV, 484,105 rows). **Gitignored**
+**File:** `LX_20260626.csv.zip` (77 MB zip → 176 MB CSV, 484,106 design rows). **Gitignored**
 (too large + raw upstream data); the canonical copy lives with John / on `/tgen_labs`. This
 README is the committed record so the screen is reproducible without the raw file in git.
 

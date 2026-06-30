@@ -36,9 +36,15 @@ is a starting point, never a silent choice.
   anything not yet confirmed `[verify]`.
 - **No silent choices.** Never invent column names, paths, or thresholds. If something is
   unknown, look it up in the data or ask — don't paper over it.
-- **The manuscript is the living record.** `manuscript/` is read top-to-bottom: each section is
-  one iteration — what we tried, what we found, what it changed. When a result changes, update
-  the section text, the figure, and the producing command the *same* session.
+- **The manuscript is the living record — document autonomously as we go.** `manuscript/` is read
+  top-to-bottom: each section is one iteration — what we tried, what we found, what it changed.
+  *Without being asked*, whenever we do something consequential, get a meaningful result, or make a
+  decision, record it the **same session**: append a dated **run-log** entry (the chronological
+  trail — keep superseded entries and add a "superseded — see below" pointer rather than deleting),
+  and update **Methods** so it always reflects current state (Methods = now; run log = history).
+  When a result or figure changes, update the section text, the figure, and the producing command
+  together, and rebuild `main.pdf`. Keep it in Brandon's voice; every number traces to a file or
+  command; flag unconfirmed values `[verify]`. Surface the update, don't wait to be told.
 - **Plan before large or destructive actions.** Use plan mode for multi-file changes, refactors,
   or anything touching data. Never `rsync --delete` toward `/tgen_labs`; never `git init` inside
   a data directory.

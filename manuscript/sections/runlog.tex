@@ -74,13 +74,15 @@ is last round's value, to be re-checked against this round's score distribution 
 the list.
 
 \textbf{Inputs.} Imported the Latent-X dump \texttt{pfemp1/data/lx/LX\_20260626.csv.zip} (gitignored;
-provenance in \texttt{pfemp1/data/lx/README.md}): 484{,}105 generations, \textbf{21{,}759 pass}
+provenance in \texttt{pfemp1/data/lx/README.md}): 484{,}106 generations, \textbf{21{,}759 pass}
 LX filters (\texttt{passes==TRUE}), all 103~aa. \texttt{lx\_to\_binders\_csv.py} filters these to
 \texttt{inputs/binders.csv} (\texttt{uuid,sequence}; 21{,}759 rows, committed as the canonical
 screened list). Pending: \texttt{inputs/variants/panel.fasta}, the 42 CIDR variant sequences (the
 one missing input; will not be invented). Full run once it lands:
-$21{,}759 \times 42 = 913{,}878$ AF3 folds ($\sim$9{,}140 array tasks of 100) --- confirm GPU
+$21{,}759 \times 42 = 913{,}878$ AF3 folds ($9{,}139$ array tasks of 100) --- confirm GPU
 allocation before launch. \textbf{Decision:} pipeline ready; blocked only on the variant panel.
+\emph{[Run architecture superseded 2026-06-30: the global pre-emit described above was replaced by
+self-emitting array tasks --- see the entry below.]}
 
 \subsection*{2026-06-30 --- Variant panel landed; breadth screen fully specified}
 Received the CIDR panel (\texttt{pfemp1/data/variants/CIDR\_panels.xlsx}, from John). One row
@@ -100,7 +102,7 @@ of the $\sim$6--12 day estimate and watch the first array task's timing.
 \subsection*{2026-06-30 --- Re-architected the breadth screen to self-emitting array tasks}
 The first attempt pre-emitted one JSON per pair into a single directory, then each fold task
 \texttt{find}-globbed it. At $\sim$914k pairs that is slow to write and, worse, re-listing a
-million-file directory on every one of $\sim$9{,}100 tasks hammers the shared filesystem.
+million-file directory on every one of $9{,}139$ tasks hammers the shared filesystem.
 Replaced it: the only up-front step now writes a slim manifest (pred\_id $\rightarrow$
 binder/variant, 3 columns, all $\sim$914k rows in \textbf{$\sim$1.5\,s}); each Slurm array task
 then computes its own pair-index slice and \emph{self-emits only its $\sim$100 JSONs}
