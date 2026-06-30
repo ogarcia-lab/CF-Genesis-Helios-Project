@@ -48,6 +48,17 @@ chain can be smoke-tested locally; replace them with the real LX designs + 42-va
 
 ## Run
 
+**Pull-and-go on Gemini** (once `binders.csv` + `panel.fasta` are in place):
+
+```bash
+git pull && cd pfemp1/af3_breadth
+./submit_breadth.sh         # emits the JSONs, prints the throttled sbatch line
+./submit_breadth.sh --go    # ...and submits it. Then just wait.
+```
+
+`submit_breadth.sh` wraps steps 1–2 below (emit → sbatch with the `%50` throttle); knobs
+via env (`THROTTLE`, `SEED`). The manual stages, for reference:
+
 ```bash
 # 0. designs -> binders.csv
 #    LX dump (this run): filter passes==TRUE, uuid+sequence (21,759 designs)
