@@ -20,6 +20,10 @@ SEED="${SEED:-1}"
 [[ -f "$BINDERS" ]] || { echo "ERROR: missing $BINDERS  (build it: scripts/lx_to_binders_csv.py)"; exit 1; }
 [[ -f "$PANEL"   ]] || { echo "ERROR: missing $PANEL  (drop the 42-variant panel FASTA here first)"; exit 1; }
 
+# Slurm opens the #SBATCH -o logs/... files BEFORE the job script runs, so logs/ must exist
+# at submit time (the in-script mkdir is too late for the array tasks' own stdout/err).
+mkdir -p logs
+
 echo ">> emitting AF3 JSONs from $BINDERS x $PANEL (seed $SEED)"
 python3 scripts/emit_af3_jsons.py \
     --binders  "$BINDERS" \

@@ -81,6 +81,7 @@ python3 scripts/emit_af3_jsons.py \
 
 # 2. fold on Gemini (the emit step prints the exact array size N = ceil(pairs/100))
 #    %50 caps concurrent tasks so a ~900k-fold run doesn't monopolize the cluster
+mkdir -p logs                       # Slurm opens -o logs/... before the job runs
 sbatch --array=1-N%50 hpc/af3_array.sbatch $(pwd)
 
 # 3. collect interface ipTM into one long table  [local or cluster]
