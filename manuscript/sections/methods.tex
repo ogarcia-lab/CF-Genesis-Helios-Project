@@ -96,7 +96,13 @@ self-emits only its own $\sim$100 JSONs by pair index, then folds them in one co
 (model loads once). One command on Gemini --- \texttt{submit\_breadth.sh} ($9{,}139$ tasks,
 concurrency-throttled). Outputs are collected by \texttt{extract\_iptm.py} (one long per-pair CSV)
 and \texttt{summarize\_breadth.py} (binder$\times$variant ipTM matrix + breadth ranking + DP4 pick
-list).
+list). The array is resumable --- each task skips folds that already have output (\texttt{\_DONE} or
+a CIF) --- so the screen can be paused and restarted with the same command. Prediction outputs are
+kept off the purged \texttt{/scratch} on durable lab storage
+(\texttt{/tgen\_labs/altin/alphafold3/workspace/CF-Genesis-Helios-Project/}); moving them there uses
+the Slurm data mover (\texttt{hpc/move\_outputs.sbatch}). Because the tree is large
+($\sim$hundreds of GB, millions of small files), analysis runs on Gemini against it in place and only
+the small derived CSVs are copied off (see \texttt{pfemp1/af3\_breadth/HANDLING\_OUTPUTS.md}).
 
 \subsection{Visualization}
 \label{sec:viz}

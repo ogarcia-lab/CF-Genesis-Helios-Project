@@ -124,6 +124,27 @@ $\sim$6--12~day guess. \textbf{Decision:} keep \texttt{-t 4:00:00} and \texttt{C
 \texttt{\%}-throttle is the speed lever (\texttt{\%100} would roughly halve wall-clock to $\sim$7--8~d
 if fair-share allows), traded against being a good cluster citizen.
 
+\subsection*{2026-07-08 --- Breadth screen paused at $\sim$24\%; outputs relocated to durable lab storage}
+Paused the breadth screen at \textbf{$\sim$2{,}200 of 9{,}139} array tasks
+($\sim$220{,}000 of $913{,}878$ folds, $\sim$24\%) to free the V100 allocation for another
+project. The partial outputs were on \texttt{/scratch} (30-day \texttt{ctime} purge, per the Gemini
+intro deck), so to protect them: cloned the repo into the Altin workspace
+(\texttt{/tgen\_labs/altin/alphafold3/workspace/CF-Genesis-Helios-Project}; durable, alongside
+\texttt{episcaf\_v2\_bneff}) and moved \texttt{05\_af3/} (the \texttt{outputs/} tree $+$
+\texttt{inputs\_manifest.csv}) there with a new data-mover job (\texttt{hpc/move\_outputs.sbatch},
+\texttt{-p data-mover} on \texttt{gemini-data2}): \texttt{rsync -aH --partial}, copy-verify-then-delete
+(matches file count $+$ zero pending transfers before it prints the source \texttt{rm}; never
+\texttt{--delete} toward \texttt{/tgen\_labs}). Added \texttt{pfemp1/af3\_breadth/HANDLING\_OUTPUTS.md}
+(for Olivia: the folder-per-fold layout, the manifest join, and the rule to keep the
+$\sim$hundreds-of-GB tree on Gemini --- collapse it to small CSVs there and bring only those home)
+and \texttt{docs/presentation\_outline.md} (the project talk). \textbf{Decision:} project parked,
+data safe on \texttt{/tgen\_labs}. Resume by re-running \texttt{./submit\_breadth.sh --go} from the
+lab-space clone --- the array skips finished folds (\texttt{\_DONE}/CIF), so it picks up near task
+$\sim$2{,}200. Analysis (\texttt{extract\_iptm.py} $\rightarrow$ \texttt{summarize\_breadth.py}) runs
+on Gemini against the moved tree; the 0.85-threshold re-check (\texttt{[verify]}) is still open and
+can be done now on the partial set ($\sim$4{,}760 binders already carry complete 42-variant profiles,
+since tasks emit in binder-major order).
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...
