@@ -7,3 +7,7 @@
 05_af3/
 06_metrics/
 logs/
+
+# structural clustering run dir (per-binder PDBs + foldseek DBs; regenerable from 05_af3/)
+# -- the small derived tables (clusters_sizes.csv, clusters_membership.csv) are what travel.
+07_cluster/
