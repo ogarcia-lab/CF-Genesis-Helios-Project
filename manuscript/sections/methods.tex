@@ -104,6 +104,35 @@ the Slurm data mover (\texttt{hpc/move\_outputs.sbatch}). Because the tree is la
 ($\sim$hundreds of GB, millions of small files), analysis runs on Gemini against it in place and only
 the small derived CSVs are copied off (see \texttt{pfemp1/af3\_breadth/HANDLING\_OUTPUTS.md}).
 
+\subsection{Redundancy clustering of the designs}
+\label{sec:cluster}
+Minibinders are cheap to generate and expensive to synthesize, so before the wet step we collapse
+near-duplicate designs and keep one representative per group. This is independent of the breadth
+screen (\S\ref{sec:breadth}) and of DP4 selection. Because the Latent-X designs arrive as sequences
+only (no coordinates; LX's \texttt{binder\_file} points at upstream uploads we do not have), the only
+structures available are the AF3 breadth complexes, from which we take chain~B (the minibinder).
+
+\paragraph{Pipeline.} One representative complex per binder (default the on-target
+\texttt{cidra1-4-hb3var03-hb3} fold; deterministic fallback recorded per binder) $\rightarrow$ chain~B
+PDB $+$ its mean CA pLDDT (\texttt{extract\_binder\_chains.py}). A confidence gate then drops
+low-pLDDT structures (\texttt{MIN\_PLDDT}, default 70~\texttt{[verify]}) so junk models neither seed
+nor represent clusters. We build two shared pairwise-distance matrices --- structural, all-vs-all
+\textbf{US-align} giving TM-score and RMSD in one pass; and sequence, all-vs-all \textbf{MMseqs2}
+identity (\texttt{build\_distance\_matrix.py}) --- and run four standard algorithms on each:
+\textbf{DBSCAN}, \textbf{agglomerative} (average-linkage), \textbf{GROMOS} (Daura greedy), and
+\textbf{k-medoids} (\texttt{cluster\_redundancy.py}). Every cluster stores a \emph{medoid} --- a real
+design, saved as a PDB for figures. Finally \texttt{compare\_clusterings.py} scores cross-method and
+structure-vs-sequence agreement (adjusted Rand / mutual information), forms a \textbf{consensus}
+partition (designs co-grouped by $\ge$ a set fraction of methods), and writes the non-redundant
+representative list.
+
+\paragraph{Choosing the cutoff.} The redundancy distance cutoffs (\texttt{CUTOFF\_TM},
+\texttt{CUTOFF\_RMSD}, \texttt{CUTOFF\_SEQ}) are set from the nearest-neighbour distance histograms
+the matrix step emits --- the cutoff goes where the near-zero (near-duplicate) spike ends --- not
+guessed; defaults TM~$\ge0.90$, RMSD~$\le2$\,\AA{}, identity~$\ge0.90$ are \texttt{[verify]}.
+US-align all-vs-all is single-threaded and $O(N^2)$: fine at the current $\sim$5{,}200 folded
+designs; for the full $21{,}759$ set, substitute the foldseek structural fast path.
+
 \subsection{Visualization}
 \label{sec:viz}
 VMD scripts in \texttt{bindcraft\_8vdl\_example/} align all designs on the target CA atoms, recenter

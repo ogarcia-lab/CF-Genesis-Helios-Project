@@ -38,14 +38,15 @@ how many it is predicted to bind.
 - **Run on Gemini** (one command): `cd pfemp1/af3_breadth && ./submit_breadth.sh --go`
   (913,878 two-chain folds, self-emitting Slurm array). Then `extract_iptm.py` →
   `summarize_breadth.py` produce the ipTM matrix, breadth ranking, and DP4 pick list.
-### Structural clustering of the designs
+### Redundancy clustering of the designs
 
-Separate from the breadth screen (and *not* part of the DP4 selection): what distinct folds do
-the Latent-X designs actually span? The designs have **no standalone coordinates** — LX shipped
-sequences only (its `binder_file` column points at LX-side uploads we never received) — so the
-only structures they have are the AF3 breadth-screen complexes, where **chain A = variant,
-chain B = minibinder**. The pipeline therefore extracts each binder's chain B from one
-representative complex, then clusters those:
+Separate from the breadth screen (and *not* part of the DP4 selection): minibinders are cheap to
+generate and expensive to make in the lab, so before synthesising we collapse **near-identical**
+designs and keep one representative per group. The designs have **no standalone coordinates** — LX
+shipped sequences only (its `binder_file` column points at LX-side uploads we never received) — so
+the only structures they have are the AF3 breadth-screen complexes, where **chain A = variant,
+chain B = minibinder**. One representative chain B is extracted per binder, then clustered several
+ways and the **consensus** is taken.
 
 ```bash
 cd pfemp1/af3_breadth && mkdir -p logs
@@ -53,10 +54,16 @@ sbatch hpc/cluster_structures.sbatch \
     /scratch/bneff/CF-Genesis-Helios-Project/pfemp1/af3_breadth/05_af3/outputs
 ```
 
-`extract_binder_chains.py` (chain B → one PDB per binder) → `foldseek easy-cluster` →
-`summarize_clusters.py` (cluster sizes + membership CSVs). The TM-score cut (`TM_THRESH`,
-default 0.5 — the conventional same-fold threshold) is the parameter that decides what "the same
-fold" means; it is an env knob, and worth a sweep.
+Flow (`hpc/cluster_structures.sbatch`): `extract_binder_chains.py` (chain B + mean pLDDT per
+binder) → **confidence gate** (`MIN_PLDDT`) → `build_distance_matrix.py` (all-vs-all **US-align**
+TM + RMSD, and **MMseqs2** sequence identity — one shared matrix per view) → `cluster_redundancy.py`
+(**DBSCAN / agglomerative / GROMOS / k-medoids** on each matrix, each saving a real-design **medoid
+center** for slides) → `compare_clusterings.py` (cross-method + struct-vs-sequence agreement via
+ARI, a **consensus** partition, and the **non-redundant representative list** = what to synthesise).
+The redundancy cutoffs (`CUTOFF_TM`/`CUTOFF_RMSD`/`CUTOFF_SEQ`) are env knobs, read off the
+nearest-neighbour histograms the matrix step prints — not guessed. **Scale:** US-align all-vs-all
+is single-threaded/O(N²), fine for the ~5,200 folded so far; for the full 21,759 switch the
+structural matrix to the foldseek fast path (`foldseek easy-cluster` + `summarize_clusters.py`).
 
 ## Repository layout
 

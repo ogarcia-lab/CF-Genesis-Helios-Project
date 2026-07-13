@@ -142,8 +142,34 @@ data safe on \texttt{/tgen\_labs}. Resume by re-running \texttt{./submit\_breadt
 lab-space clone --- the array skips finished folds (\texttt{\_DONE}/CIF), so it picks up near task
 $\sim$2{,}200. Analysis (\texttt{extract\_iptm.py} $\rightarrow$ \texttt{summarize\_breadth.py}) runs
 on Gemini against the moved tree; the 0.85-threshold re-check (\texttt{[verify]}) is still open and
-can be done now on the partial set ($\sim$4{,}760 binders already carry complete 42-variant profiles,
-since tasks emit in binder-major order).
+can be done now on the partial set ($\sim$5{,}240 binders already carry complete 42-variant profiles
+--- $\sim$2{,}200 tasks $\times$ 100 folds $/\,42$ variants --- since tasks emit in binder-major order).
+
+\subsection*{2026-07-13 --- Redundancy clustering of the designs (multi-method, structure $+$ sequence)}
+\textbf{What:} a screen, separate from breadth and \emph{not} part of DP4 selection, to find and
+collapse near-duplicate designs before the expensive wet step --- minibinders are cheap to generate
+but costly to synthesise, so we keep one representative per redundant group. \textbf{Constraint
+found:} the Latent-X designs have no standalone coordinates (LX shipped sequences only; its
+\texttt{binder\_file} column points at LX-side uploads we never received), so the only structures are
+the AF3 breadth complexes --- chain~A $=$ variant, chain~B $=$ minibinder (\texttt{emit\_af3\_jsons.py}).
+\textbf{Pipeline} (\texttt{pfemp1/af3\_breadth/}, all committed): \texttt{extract\_binder\_chains.py}
+takes chain~B from one representative complex per binder (the on-target \texttt{cidra1-4-hb3var03-hb3}
+fold; deterministic fallback recorded per binder) and its mean chain-B pLDDT; a confidence gate drops
+low-pLDDT structures (\texttt{MIN\_PLDDT}, default 70 \texttt{[verify]}); \texttt{build\_distance\_matrix.py}
+computes all-vs-all \textbf{US-align} (TM \emph{and} RMSD in one pass) and \textbf{MMseqs2} sequence
+identity into shared \texttt{.npy} matrices plus nearest-neighbour histograms; \texttt{cluster\_redundancy.py}
+runs \textbf{DBSCAN, agglomerative, GROMOS, and k-medoids} on each matrix, each saving a real-design
+\emph{medoid} center; \texttt{compare\_clusterings.py} reports cross-method and structure-vs-sequence
+agreement (adjusted Rand index), a \textbf{consensus} partition, and the non-redundant representative
+list. \textbf{Decisions (Brandon):} metric $=$ TM $+$ RMSD both; gate on binder confidence; cluster the
+$\sim$5{,}240 folded so far. \textbf{Redundancy cutoffs are \texttt{[verify]}} --- read them off the
+nearest-neighbour histograms (\texttt{dist\_*\_hist.txt}) rather than guessing; defaults
+TM~$\ge0.90$ / RMSD~$\le2$\,\AA{} / identity~$\ge0.90$. \textbf{Status:} scripts staged and unit-tested
+locally (all four methods recover a synthetic 6-group set exactly; consensus ARI $=1.0$); external
+tools US-align/MMseqs2 checked at run time on Gemini (\texttt{[verify]} availability). US-align
+all-vs-all is single-threaded/$O(N^2)$ --- fine at $\sim$5{,}240; for the full $21{,}759$ use the
+foldseek fast path. \textbf{Next:} run on Gemini, set cutoffs from the histograms, then the
+hotspot-contact screen (does each binder engage the 651--670 conserved epitope across variants).
 
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}

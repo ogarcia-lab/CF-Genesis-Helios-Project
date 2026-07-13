@@ -32,7 +32,12 @@ it is recorded per binder in the index CSV so any downstream number traces back 
 Outputs
 -------
     <out_dir>/pdbs/<binder_id>.pdb        one chain, ready for foldseek
-    <out_dir>/extracted_index.csv         binder_id,pred_id,variant_id,source_cif,n_res,ref_hit
+    <out_dir>/extracted_index.csv         binder_id,pred_id,variant_id,source_cif,n_res,ref_hit,binder_plddt
+
+`binder_plddt` is the mean over chain-B CA atoms of the AF3 per-residue confidence (AF3 stores
+pLDDT in the mmCIF B-factor column). It is what the downstream confidence gate thresholds on: a
+design whose representative fold is low-confidence is not a trustworthy structure to cluster, nor
+to show as a cluster center on a slide.
 
 Usage
 -----
@@ -200,24 +205,31 @@ def main() -> None:
         cif = cifs[0]
 
         atoms = parse_cif_chain(cif, args.binder_chain)
-        if args.backbone_only:
-            atoms = [a for a in atoms if a["name"] in BACKBONE_ONLY]
         if not atoms:
             log.warning("no chain %s atoms in %s", args.binder_chain, cif)
             n_empty += 1
             continue
 
+        # mean CA pLDDT (AF3 writes per-residue pLDDT into the B-factor column) -- the confidence
+        # gate thresholds on this. Compute BEFORE any backbone-only filter (CA survives it anyway).
+        ca_b = [a["b"] for a in atoms if a["name"] == "CA"]
+        binder_plddt = round(sum(ca_b) / len(ca_b), 2) if ca_b else ""
+
+        if args.backbone_only:
+            atoms = [a for a in atoms if a["name"] in BACKBONE_ONLY]
+
         out_pdb = pdb_dir / f"{bid}.pdb"
         n_res = write_pdb(atoms, out_pdb, args.out_chain)
         rows.append({"binder_id": bid, "pred_id": variants[vid], "variant_id": vid,
-                     "source_cif": str(cif), "n_res": n_res, "ref_hit": ref_hit})
+                     "source_cif": str(cif), "n_res": n_res, "ref_hit": ref_hit,
+                     "binder_plddt": binder_plddt})
         if len(rows) % 500 == 0:
             log.info("  ... %d binders extracted", len(rows))
 
     index_csv = args.out_dir / "extracted_index.csv"
     with open(index_csv, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=["binder_id", "pred_id", "variant_id",
-                                           "source_cif", "n_res", "ref_hit"])
+                                           "source_cif", "n_res", "ref_hit", "binder_plddt"])
         w.writeheader()
         w.writerows(rows)
 
@@ -229,6 +241,12 @@ def main() -> None:
                     n_nocif, n_empty, args.binder_chain)
     lens = sorted({r["n_res"] for r in rows})
     log.info("  residue counts observed: %s", lens if len(lens) <= 5 else f"{lens[0]}..{lens[-1]}")
+    plddts = sorted(r["binder_plddt"] for r in rows if r["binder_plddt"] != "")
+    if plddts:
+        n = len(plddts)
+        med = plddts[n // 2]
+        log.info("  binder pLDDT: min %.1f  median %.1f  max %.1f  (gate the low tail before clustering)",
+                 plddts[0], med, plddts[-1])
     log.info("index -> %s", index_csv)
 
 
