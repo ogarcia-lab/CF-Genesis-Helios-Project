@@ -1,0 +1,27 @@
+# Analysis environment for CF-Genesis / Helios (redundancy clustering + downstream analysis).
+#
+# Self-contained: it brings both the Python deps AND the structural/sequence tools, so nothing on
+# the clustering pipeline relies on what happens to be on PATH. Heavy generation/folding (BindCraft,
+# RFD3, AlphaFold3) still runs in their own envs/containers on Gemini -- this is the CPU-analysis env.
+#
+# Create once (a few minutes), then it's the default the sbatch activates (CLUSTER_ENV=helios):
+#     conda env create -f environment.yml      # or: mamba env create -f environment.yml
+#     conda activate helios
+#
+# After the first successful solve, pin versions here (conda env export --no-builds) so the run is
+# reproducible -- per the compute contract, versions get recorded in the run log.
+name: helios
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - numpy
+  - scipy
+  - pandas
+  - scikit-learn        # DBSCAN, agglomerative, adjusted Rand/AMI
+  - gemmi               # mmCIF handling (available if a script wants it; our parser is dependency-free)
+  # --- structural / sequence tools (on PATH once the env is active) ---
+  - mmseqs2             # all-vs-all sequence identity (build_distance_matrix.py --mode sequence)
+  - foldseek            # structural fast path for the full 21,759-design set
+  - usalign             # [verify] bioconda package name; provides the `USalign` binary (all-vs-all TM + RMSD)

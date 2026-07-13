@@ -49,6 +49,9 @@ chain B = minibinder**. One representative chain B is extracted per binder, then
 ways and the **consensus** is taken.
 
 ```bash
+# one-time: the self-contained analysis env (numpy/scikit-learn + USalign/mmseqs/foldseek)
+conda env create -f environment.yml          # creates env `helios`; the job activates it
+
 cd pfemp1/af3_breadth && mkdir -p logs
 sbatch hpc/cluster_structures.sbatch \
     /scratch/bneff/CF-Genesis-Helios-Project/pfemp1/af3_breadth/05_af3/outputs

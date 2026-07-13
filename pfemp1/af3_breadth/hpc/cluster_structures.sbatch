@@ -61,6 +61,30 @@ if [[ ! -f scripts/extract_binder_chains.py ]]; then
 fi
 mkdir -p logs "${OUT_DIR}"
 
+# --- python environment ---------------------------------------------------------------------
+# Batch jobs do NOT inherit your interactive shell aliases (e.g. `rfd3`), so activate the analysis
+# env here. The repo ships a self-contained one (../../environment.yml) that has numpy +
+# scikit-learn AND the USalign/mmseqs binaries. Create it once, then this Just Works:
+#     conda env create -f environment.yml
+# Override the name if yours differs:  CLUSTER_ENV=<env> sbatch ...
+CLUSTER_ENV="${CLUSTER_ENV:-helios}"
+if command -v conda >/dev/null 2>&1; then
+    source "$(conda info --base)/etc/profile.d/conda.sh"
+    conda activate "${CLUSTER_ENV}" \
+        || { echo "ERROR: could not 'conda activate ${CLUSTER_ENV}'. Create it (conda env create -f"\
+             "${RUN_DIR%/pfemp1/af3_breadth}/environment.yml) or set CLUSTER_ENV=<env>."; exit 1; }
+fi
+echo "python: $(command -v python3)"
+python3 - <<'PYCHK'
+import importlib.util, sys
+missing = [m for m in ("numpy", "sklearn") if importlib.util.find_spec(m) is None]
+if missing:
+    sys.stderr.write("ERROR: missing python deps: %s\n" % ", ".join(missing))
+    sys.stderr.write("Create the shipped env:  conda env create -f environment.yml  (or set CLUSTER_ENV)\n")
+    sys.exit(1)
+print("python deps OK (numpy, scikit-learn)")
+PYCHK
+
 MIN_PLDDT="${MIN_PLDDT:-70}"
 CUTOFF_TM="${CUTOFF_TM:-0.10}"
 CUTOFF_RMSD="${CUTOFF_RMSD:-2.0}"
@@ -105,8 +129,8 @@ echo "kept ${N_GATE} of ${N_ALL} designs (mean chain-B pLDDT >= ${MIN_PLDDT})"
 # ---- 3. distance matrices (the shared substrate) -------------------------------------------
 if [[ "${RESUME_FROM}" == "extract" || "${RESUME_FROM}" == "matrix" ]]; then
     echo; echo ">> [3/5] distance matrices  ($(date))"
-    need_tool USalign "Get it at https://zhanggroup.org/US-align/ (static binary or conda: 'usalign')."
-    need_tool mmseqs  "conda create -y -n mmseqs2 -c conda-forge -c bioconda mmseqs2"
+    need_tool USalign "It's in the shipped env (conda env create -f environment.yml); else https://zhanggroup.org/US-align/ ."
+    need_tool mmseqs  "It's in the shipped env (conda env create -f environment.yml)."
     python3 scripts/build_distance_matrix.py --mode structural \
         --pdb_dir "${OUT_DIR}/pdbs" --ids "${GATED}" --out_prefix "${PREFIX}" --threads "${THREADS}"
     python3 scripts/build_distance_matrix.py --mode sequence \
