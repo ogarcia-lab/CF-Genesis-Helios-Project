@@ -162,14 +162,23 @@ runs \textbf{DBSCAN, agglomerative, GROMOS, and k-medoids} on each matrix, each 
 \emph{medoid} center; \texttt{compare\_clusterings.py} reports cross-method and structure-vs-sequence
 agreement (adjusted Rand index), a \textbf{consensus} partition, and the non-redundant representative
 list. \textbf{Decisions (Brandon):} metric $=$ TM $+$ RMSD both; gate on binder confidence; cluster the
-$\sim$5{,}240 folded so far. \textbf{Redundancy cutoffs are \texttt{[verify]}} --- read them off the
-nearest-neighbour histograms (\texttt{dist\_*\_hist.txt}) rather than guessing; defaults
-TM~$\ge0.90$ / RMSD~$\le2$\,\AA{} / identity~$\ge0.90$. \textbf{Status:} scripts staged and unit-tested
-locally (all four methods recover a synthetic 6-group set exactly; consensus ARI $=1.0$); external
-tools US-align/MMseqs2 checked at run time on Gemini (\texttt{[verify]} availability). US-align
-all-vs-all is single-threaded/$O(N^2)$ --- fine at $\sim$5{,}240; for the full $21{,}759$ use the
-foldseek fast path. \textbf{Next:} run on Gemini, set cutoffs from the histograms, then the
-hotspot-contact screen (does each binder engage the 651--670 conserved epitope across variants).
+designs folded so far. \textbf{Measured on Gemini 2026-07-13} (200-fold smoke test of
+\texttt{extract\_binder\_chains.py}): the parked screen left \textbf{222{,}013 fold dirs $=$ 5{,}291
+distinct binders}; all sampled binders carry the on-target \texttt{cidra1-4-hb3var03-hb3} fold (0
+fallbacks), every extracted chain is 103~aa, and binder pLDDT runs \textbf{min 60.5 / median 82.7 /
+max 95.8} --- so the \texttt{MIN\_PLDDT=70} gate trims only the shaky low tail. \textbf{Redundancy
+cutoffs are \texttt{[verify]}} --- read them off the nearest-neighbour histograms
+(\texttt{dist\_*\_hist.txt}), not guessed; defaults TM~$\ge0.90$ / RMSD~$\le2$\,\AA{} /
+identity~$\ge0.90$. \textbf{Env:} the repo now ships a self-contained conda env
+(\texttt{environment.yml}, \texttt{helios}: numpy/scikit-learn $+$ USalign/mmseqs/foldseek) that the
+job activates --- batch jobs don't inherit interactive shell aliases, which is why the first
+submit failed under base Python. \textbf{Status:} scripts staged and unit-tested locally (all four
+methods recover a synthetic 6-group set exactly; consensus ARI $=1.0$); extraction verified on
+Gemini. \textbf{Open:} US-align all-vs-all is single-threaded/$O(N^2)$ and Overflow caps walltime at
+4~h, so the structural matrix over 5{,}291 designs needs either a longer CPU partition, sharding
+across cores, or the foldseek fast path. \textbf{Next:} run the full clustering, set cutoffs from
+the histograms, then the hotspot-contact screen (does each binder engage the 651--670 conserved
+epitope across variants).
 
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}

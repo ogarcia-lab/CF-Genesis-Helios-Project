@@ -130,8 +130,9 @@ representative list.
 \texttt{CUTOFF\_RMSD}, \texttt{CUTOFF\_SEQ}) are set from the nearest-neighbour distance histograms
 the matrix step emits --- the cutoff goes where the near-zero (near-duplicate) spike ends --- not
 guessed; defaults TM~$\ge0.90$, RMSD~$\le2$\,\AA{}, identity~$\ge0.90$ are \texttt{[verify]}.
-US-align all-vs-all is single-threaded and $O(N^2)$: fine at the current $\sim$5{,}200 folded
-designs; for the full $21{,}759$ set, substitute the foldseek structural fast path.
+US-align all-vs-all is single-threaded and $O(N^2)$: fine at the 5{,}291 designs folded so far
+(222{,}013 folds, measured 2026-07-13); for the full $21{,}759$ set, substitute the foldseek
+structural fast path.
 
 \subsection{Visualization}
 \label{sec:viz}
