@@ -38,6 +38,25 @@ how many it is predicted to bind.
 - **Run on Gemini** (one command): `cd pfemp1/af3_breadth && ./submit_breadth.sh --go`
   (913,878 two-chain folds, self-emitting Slurm array). Then `extract_iptm.py` →
   `summarize_breadth.py` produce the ipTM matrix, breadth ranking, and DP4 pick list.
+### Structural clustering of the designs
+
+Separate from the breadth screen (and *not* part of the DP4 selection): what distinct folds do
+the Latent-X designs actually span? The designs have **no standalone coordinates** — LX shipped
+sequences only (its `binder_file` column points at LX-side uploads we never received) — so the
+only structures they have are the AF3 breadth-screen complexes, where **chain A = variant,
+chain B = minibinder**. The pipeline therefore extracts each binder's chain B from one
+representative complex, then clusters those:
+
+```bash
+cd pfemp1/af3_breadth && mkdir -p logs
+sbatch hpc/cluster_structures.sbatch \
+    /scratch/bneff/CF-Genesis-Helios-Project/pfemp1/af3_breadth/05_af3/outputs
+```
+
+`extract_binder_chains.py` (chain B → one PDB per binder) → `foldseek easy-cluster` →
+`summarize_clusters.py` (cluster sizes + membership CSVs). The TM-score cut (`TM_THRESH`,
+default 0.5 — the conventional same-fold threshold) is the parameter that decides what "the same
+fold" means; it is an env knob, and worth a sweep.
 
 ## Repository layout
 
@@ -53,6 +72,35 @@ how many it is predicted to bind.
 | `bindcraft_8vdl_example/` | A worked BindCraft run on 8VDL: design PDBs, metrics CSV, VMD viz (`minibinders.gif`). |
 | `docs/`, `GIT_CHEATSHEET.md` | Beginner git guide (Markdown + printable PDF). |
 | `CLAUDE.md` | Operating contract — how work is done in this repo (conventions, reproducibility rules). |
+
+## Where the data lives (and what never comes home)
+
+> **Code lives in git; data and runs live on `/tgen_labs`.** The repo holds no structures.
+
+The lab-space clone on Gemini is the working copy — same repo, plus the run directories:
+
+```
+/tgen_labs/altin/alphafold3/workspace/CF-Genesis-Helios-Project/     <- git clone, runs live here
+└── pfemp1/af3_breadth/
+    ├── inputs/            binders.csv (21,759 designs) + variants/panel.fasta (42)   [in git, small]
+    ├── 05_af3/            THE BIG ONE — one folder per fold, <binder>__<variant>/    [gitignored]
+    │   ├── outputs/         ~914k folds at completion (~220k done); hundreds of GB
+    │   └── inputs_manifest.csv   pred_id -> binder_id, variant_id  (the join key)
+    ├── 06_metrics/        iptm_long.csv, breadth_matrix.csv, breadth_ranking.csv     [gitignored, but SMALL]
+    └── 07_cluster/        per-binder PDBs + foldseek DBs, clusters_*.csv             [gitignored]
+```
+
+**The rule: big data stays on Gemini; small derived tables travel.** Structure files
+(`*.cif`, `*.pdb`) and the run dirs (`05_af3/`, `06_metrics/`, `07_cluster/`, `logs/`) are
+gitignored by default — the few canonical structures (`pfemp1/data/8VDL.pdb`, the BindCraft
+example) are re-included explicitly at the bottom of `.gitignore`. Everything else is
+*regenerable from code + the small inputs*, which is the point.
+
+So: **never bulk-download `05_af3/outputs/`** — it is hundreds of thousands of folders and
+hundreds of GB, and you would open ~none of it. Pull a handful of folds for a smoke test, run
+the analysis on Gemini against the tree in place, and bring home only the CSVs
+(`06_metrics/*.csv`, `07_cluster/clusters_*.csv` — kilobytes). Full instructions, including
+which node to transfer through: **`pfemp1/af3_breadth/HANDLING_OUTPUTS.md`**.
 
 ## How we work here
 

@@ -1,6 +1,12 @@
 # ---- large structural / design outputs (regenerable, live on /tgen_labs, never in git) ----
+# Structures are ignored BY DEFAULT and re-included one directory at a time at the bottom of
+# this file. A design run emits tens of thousands of them (the AF3 breadth screen alone: ~914k
+# CIFs; the structural clustering: one PDB per binder) -- none of that belongs in git, and none
+# of it should be pulled to a laptop. See pfemp1/af3_breadth/HANDLING_OUTPUTS.md.
 *.cif
 *.cif.gz
+*.pdb
+*.pdb.gz
 *.npy
 *.npz
 *.h5
