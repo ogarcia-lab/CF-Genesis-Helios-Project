@@ -49,8 +49,16 @@ set -euo pipefail
 
 AF3_OUT="${1:?usage: sbatch hpc/cluster_structures.sbatch <05_af3/outputs dir> [out_dir]}"
 OUT_DIR="${2:-07_cluster}"
-RUN_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+# The run dir is where sbatch was invoked (must be the breadth run dir, e.g. .../af3_breadth).
+# Do NOT derive it from "$0": Slurm copies the batch script to a spool dir, so $0 points there,
+# not at the repo. Fall back to $PWD when run outside Slurm (e.g. bash hpc/cluster_structures.sbatch).
+RUN_DIR="${SLURM_SUBMIT_DIR:-$PWD}"
 cd "${RUN_DIR}"
+if [[ ! -f scripts/extract_binder_chains.py ]]; then
+    echo "ERROR: run dir '${RUN_DIR}' is not the breadth run dir (no scripts/extract_binder_chains.py)."
+    echo "Submit from .../pfemp1/af3_breadth:  cd .../pfemp1/af3_breadth && sbatch hpc/cluster_structures.sbatch <05_af3/outputs>"
+    exit 1
+fi
 mkdir -p logs "${OUT_DIR}"
 
 MIN_PLDDT="${MIN_PLDDT:-70}"
