@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #SBATCH -J bind_cluster
-#SBATCH -p overflow                # CPU partition   [verify] the right CPU queue for this lab
+#SBATCH -p compute                 # general CPU partition (14-day limit); NOT overflow (4-h cap)
 #SBATCH -c 16
 #SBATCH --mem=64G
-#SBATCH -t 24:00:00                # US-align all-vs-all is the long pole (see note below)
+#SBATCH -t 24:00:00                # US-align all-vs-all is the long pole; well inside compute's limit
 #SBATCH -o logs/cluster_%j.out
 #SBATCH -e logs/cluster_%j.err
 #
@@ -42,9 +42,10 @@
 #   CONSENSUS   fraction of methods that must co-group two designs (default 0.5)
 #   REF_VARIANT representative fold to take chain B from (default on-target hb3var03)
 #
-# SCALING NOTE: US-align `-dir` all-vs-all is single-threaded and O(N^2). At the current ~5,200
-# binders (~13.5M pairs) expect a few hours; it fits this walltime. For the full 21,759 set,
-# switch the structural matrix to the foldseek fast path (see README) -- do NOT US-align 237M pairs.
+# SCALING NOTE: US-align `-dir` all-vs-all is single-threaded and O(N^2). At the current ~5,291
+# binders (~14M pairs) expect a few hours; run it on `compute` (14-day limit), NOT `overflow` (4 h).
+# For the full 21,759 set, switch the structural matrix to the foldseek fast path (see README) --
+# do NOT US-align 237M pairs.
 set -euo pipefail
 
 AF3_OUT="${1:?usage: sbatch hpc/cluster_structures.sbatch <05_af3/outputs dir> [out_dir]}"
