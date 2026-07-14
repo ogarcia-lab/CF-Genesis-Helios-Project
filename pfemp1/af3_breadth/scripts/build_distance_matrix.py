@@ -64,14 +64,45 @@ def read_ids(path: Path) -> list[str]:
 
 
 # ------------------------------------------------------------------ structural (US-align) ----
-def build_structural(pdb_dir: Path, ids: list[str], threads: int) -> tuple[np.ndarray, np.ndarray]:
-    """All-vs-all US-align. Returns (tm_dist, rmsd_dist), both symmetric NxN with 0 diagonal.
+def _run_shard(args: tuple) -> tuple[int, Path, int]:
+    """Align one chunk of structures against all of them. Returns (shard_id, output, n_lines).
 
-    US-align `-dir <folder> <list> -outfmt 2` aligns every pair of structures named in <list>
-    and prints one tab-separated row per pair. -outfmt 2 columns:
+    Each shard is an independent US-align process writing its own .tsv, so the work is (a) spread
+    across cores and (b) CRASH-SAFE: finished shards survive a timeout and are skipped on re-run.
+    Written to .tmp then renamed, so a half-written shard is never mistaken for a complete one.
+    """
+    k, pdb_dir, shard_list, full_list, out_tsv = args
+    if out_tsv.exists():                      # resume: already done
+        with open(out_tsv) as fh:
+            return k, out_tsv, sum(1 for _ in fh)
+    tmp = out_tsv.with_suffix(".tmp")
+    cmd = ["USalign",
+           "-dir1", str(pdb_dir) + "/", str(shard_list),
+           "-dir2", str(pdb_dir) + "/", str(full_list),
+           "-outfmt", "2"]
+    with open(tmp, "w") as fh:
+        ret = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE, text=True)
+    if ret.returncode != 0:
+        raise SystemExit(f"USalign shard {k} exited {ret.returncode}: {ret.stderr[:400]}")
+    tmp.rename(out_tsv)
+    with open(out_tsv) as fh:
+        return k, out_tsv, sum(1 for _ in fh)
+
+
+def build_structural(pdb_dir: Path, ids: list[str], threads: int,
+                     shard_dir: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Sharded all-vs-all US-align. Returns (tm_dist, rmsd_dist), symmetric NxN, 0 diagonal.
+
+    US-align `-dir1 <folder> <listA> -dir2 <folder> <listB> -outfmt 2` aligns every structure in
+    listA against every structure in listB, printing one tab-separated row per pair:
         #PDBchain1  PDBchain2  TM1  TM2  RMSD  ID1  ID2  IDali  L1  L2  Lali
     TM1 is normalised by the length of structure 1, TM2 by structure 2; equal length here, so we
-    take max(TM1, TM2) as the fold similarity. Distance_tm = 1 - TM, Distance_rmsd = RMSD.
+    take max(TM1, TM2). Distance_tm = 1 - TM, Distance_rmsd = RMSD.
+
+    US-align itself is single-threaded, so we shard listA across processes (each vs the full set)
+    and run them in parallel. That computes each pair twice (i,j and j,i) -- the same value, so it
+    is harmless -- and buys a ~threads-fold speedup, which matters: unsharded, ~5,200 structures
+    took >20 h on one core.
     """
     idx = {i: k for k, i in enumerate(ids)}
     n = len(ids)
@@ -79,42 +110,60 @@ def build_structural(pdb_dir: Path, ids: list[str], threads: int) -> tuple[np.nd
     rmsd = np.zeros((n, n), dtype=np.float32)
     seen = np.zeros((n, n), dtype=bool)
 
-    with tempfile.TemporaryDirectory() as td:
-        listfile = Path(td) / "chain_list"
-        # US-align -dir expects filenames relative to <folder>; our files are <binder_id>.pdb.
-        with open(listfile, "w") as fh:
-            for i in ids:
-                fh.write(f"{i}.pdb\n")
+    shard_dir.mkdir(parents=True, exist_ok=True)
+    full_list = shard_dir / "all_chains.lst"
+    full_list.write_text("".join(f"{i}.pdb\n" for i in ids))
 
-        cmd = ["USalign", "-dir", str(pdb_dir) + "/", str(listfile), "-outfmt", "2"]
-        log.info("running: %s", " ".join(cmd))
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True, bufsize=1)
-        npair = 0
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            if not line or line.startswith("#"):
-                continue
-            f = line.split()
-            if len(f) < 5:
-                continue
-            a = Path(f[0]).name[:-4] if f[0].endswith(".pdb") else Path(f[0]).stem
-            b = Path(f[1]).name[:-4] if f[1].endswith(".pdb") else Path(f[1]).stem
-            if a not in idx or b not in idx:
-                continue
-            try:
-                tm1, tm2, rms = float(f[2]), float(f[3]), float(f[4])
-            except ValueError:
-                continue
-            ia, ib = idx[a], idx[b]
-            d_tm = 1.0 - max(tm1, tm2)
-            tm[ia, ib] = tm[ib, ia] = d_tm
-            rmsd[ia, ib] = rmsd[ib, ia] = rms
-            seen[ia, ib] = seen[ib, ia] = True
-            npair += 1
-        ret = proc.wait()
-        if ret != 0:
-            raise SystemExit(f"USalign exited {ret}")
-    log.info("parsed %d aligned pairs", npair)
+    # more shards than cores => better load balance (chunks finish at uneven times)
+    n_shards = max(1, min(len(ids), threads * 4))
+    size = (n + n_shards - 1) // n_shards
+    jobs = []
+    for k in range(n_shards):
+        chunk = ids[k * size:(k + 1) * size]
+        if not chunk:
+            continue
+        lst = shard_dir / f"shard_{k:04d}.lst"
+        lst.write_text("".join(f"{i}.pdb\n" for i in chunk))
+        jobs.append((k, pdb_dir, lst, full_list, shard_dir / f"shard_{k:04d}.tsv"))
+
+    done_already = sum(1 for j in jobs if j[4].exists())
+    log.info("US-align: %d structures -> %d shards on %d workers (%d shards already done, resuming)",
+             n, len(jobs), threads, done_already)
+
+    from concurrent.futures import ThreadPoolExecutor, as_completed   # subprocesses: GIL is fine
+    finished = 0
+    with ThreadPoolExecutor(max_workers=threads) as ex:
+        futs = {ex.submit(_run_shard, j): j[0] for j in jobs}
+        for fut in as_completed(futs):
+            k, out, nlines = fut.result()
+            finished += 1
+            log.info("  shard %4d done (%d rows)   [%d/%d shards]", k, nlines, finished, len(jobs))
+
+    npair = 0
+    for j in jobs:
+        with open(j[4]) as fh:
+            for line in fh:
+                if not line or line.startswith("#"):
+                    continue
+                f = line.split()
+                if len(f) < 5:
+                    continue
+                a = Path(f[0]).name[:-4] if f[0].endswith(".pdb") else Path(f[0]).stem
+                b = Path(f[1]).name[:-4] if f[1].endswith(".pdb") else Path(f[1]).stem
+                if a not in idx or b not in idx:
+                    continue
+                try:
+                    tm1, tm2, rms = float(f[2]), float(f[3]), float(f[4])
+                except ValueError:
+                    continue
+                ia, ib = idx[a], idx[b]
+                if ia == ib:
+                    continue
+                tm[ia, ib] = tm[ib, ia] = 1.0 - max(tm1, tm2)
+                rmsd[ia, ib] = rmsd[ib, ia] = rms
+                seen[ia, ib] = seen[ib, ia] = True
+                npair += 1
+    log.info("parsed %d aligned rows from %d shards", npair, len(jobs))
 
     off = ~seen & ~np.eye(n, dtype=bool)
     missing = int(off.sum()) // 2
@@ -221,6 +270,10 @@ def main() -> None:
     ap.add_argument("--ids", required=True, type=Path, help="binder ids to include, one per line")
     ap.add_argument("--pdb_dir", type=Path, help="[structural] dir of <binder_id>.pdb")
     ap.add_argument("--binders", type=Path, help="[sequence] binders.csv (binder_id,sequence)")
+    ap.add_argument("--shard_dir", type=Path,
+                    help="[structural] where US-align shard .tsv files live (default "
+                         "<out_prefix dir>/usalign_shards). Completed shards are REUSED on re-run, "
+                         "so a timed-out job resumes instead of starting over.")
     ap.add_argument("--threads", type=int, default=8)
     args = ap.parse_args()
 
@@ -234,7 +287,8 @@ def main() -> None:
     if args.mode == "structural":
         if not args.pdb_dir:
             raise SystemExit("--pdb_dir required for --mode structural")
-        tm, rmsd = build_structural(args.pdb_dir, ids, args.threads)
+        shard_dir = args.shard_dir or (args.out_prefix.parent / "usalign_shards")
+        tm, rmsd = build_structural(args.pdb_dir, ids, args.threads, shard_dir)
         np.save(f"{args.out_prefix}_structural_tm.npy", tm)
         np.save(f"{args.out_prefix}_structural_rmsd.npy", rmsd)
         write_diagnostics(tm, ids, args.out_prefix, "structural_tm")
