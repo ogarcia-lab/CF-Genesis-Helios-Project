@@ -53,11 +53,13 @@ from __future__ import annotations
 import argparse
 import csv
 import logging
+import sys
 import os
 import shlex
 from pathlib import Path
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                    stream=sys.stdout)   # stdout, so Slurm progress lands in the .out log
 log = logging.getLogger(__name__)
 
 # The on-target antigen: HB3VAR03 CIDRa1.4 -- the 8VDL variant the designs were generated

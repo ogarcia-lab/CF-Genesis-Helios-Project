@@ -44,12 +44,14 @@ from __future__ import annotations
 import argparse
 import csv
 import logging
+import sys
 import shutil
 from pathlib import Path
 
 import numpy as np
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                    stream=sys.stdout)   # stdout, so Slurm progress lands in the .out log
 log = logging.getLogger(__name__)
 
 
