@@ -203,6 +203,23 @@ Fixed (commit \texttt{f11d83a}: auto-detect the pident scale; persist \texttt{*\
 read the corrected sequence histogram, set cutoffs from it, then the redundancy number is trustworthy
 and we visualize. Redundancy count therefore \texttt{[verify]} --- pending the corrected re-run.
 
+\subsection*{2026-07-15 (cont.) --- Corrected clustering + characterization figures for the handoff}
+Re-ran with the sequence fix (structural US-align reused from the cached shards; only MMseqs $+$
+clustering recomputed). The corrected sequence histogram behaves: an isolated spike at distance~0
+($\sim$198 designs $>$98\% identical to another) then a broad mode at $\sim$80\% identity. Measured
+redundancy on the 5{,}196 gated designs: \textbf{sequence $\sim$3\%} redundant at $\ge$90\% identity
+(GROMOS 5{,}038 clusters), \textbf{structure $\sim$16\%} at TM~$\ge0.90$ (GROMOS 4{,}355 clusters,
+largest 107). Structure-vs-sequence agreement is $\approx0$ (adjusted Rand): the two views flag
+\emph{different} designs as redundant. The RMSD~2.0\,\AA{} cutoff is confirmed miscalibrated
+(above the 1.31\,\AA{} median nearest neighbour; DBSCAN merges 4{,}962/5{,}196) --- reported, not
+used. \textbf{Interpretation:} the Latent-X set is genuinely diverse, not a pile of duplicates; the
+six largest structural clusters are distinct $\alpha$-helical bundles (VMD renders). Built
+\texttt{characterize\_clustering.py} (nearest-neighbour histograms, threshold sweep, cluster-size
+distributions, 2-D MDS design-space maps, method-agreement heatmap) and a plain-language handoff for
+the intern at \texttt{docs/clustering\_characterization/} (figures $+$ the Gemini data paths $+$ a
+load-in-python snippet). \textbf{Decision:} no synthesis set chosen yet --- this is characterization
+only; the dedup metric/threshold is a later, explicit choice.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...
