@@ -180,8 +180,14 @@ def build_structural(pdb_dir: Path, ids: list[str], threads: int,
 
 
 # ------------------------------------------------------------------ sequence (MMseqs2) --------
-def build_sequence(binders_csv: Path, ids: list[str], threads: int) -> np.ndarray:
-    """All-vs-all MMseqs2 identity. Returns symmetric NxN distance (1 - fractional identity)."""
+def build_sequence(binders_csv: Path, ids: list[str], threads: int, out_prefix: Path) -> np.ndarray:
+    """All-vs-all MMseqs2 identity. Returns symmetric NxN distance (1 - fractional identity).
+
+    NB MMseqs2's m8 `pident` column is a FRACTION in the 0-1 range (a pair at 100% identity reports
+    1.0), NOT a 0-100 percent. We auto-detect the scale from the data (if any value exceeds 1.0 the
+    file is in percent) so distance = 1 - identity is correct either way. The raw hits are kept at
+    <out_prefix>_sequence.m8 so this can be re-parsed without re-running MMseqs.
+    """
     idset = set(ids)
     seqs = {}
     with open(binders_csv, newline="") as fh:
@@ -197,36 +203,50 @@ def build_sequence(binders_csv: Path, ids: list[str], threads: int) -> np.ndarra
     n = len(ids)
     dist = np.ones((n, n), dtype=np.float32)   # default: maximally distant (0 identity)
 
+    res_m8 = Path(f"{out_prefix}_sequence.m8")
     with tempfile.TemporaryDirectory() as td:
         tp = Path(td)
         fasta = tp / "binders.fasta"
         with open(fasta, "w") as fh:
             for i in ids:
                 fh.write(f">{i}\n{seqs[i]}\n")
-        res_m8 = tp / "res.m8"
         # easy-search self-vs-self; -s high sensitivity, --max-seqs large so we don't truncate
-        # neighbours in a redundant set. Output default m8: query target pident ... (col3 = pident %).
+        # neighbours in a redundant set. Default m8 columns: query target pident ...
         cmd = ["mmseqs", "easy-search", str(fasta), str(fasta), str(res_m8), str(tp / "tmp"),
                "-s", "7.5", "--max-seqs", str(min(n, 4000)), "--threads", str(threads),
                "-e", "1000", "--alignment-mode", "3"]
         log.info("running: %s", " ".join(cmd))
         subprocess.run(cmd, check=True)
 
-        npair = 0
-        with open(res_m8) as fh:
-            for line in fh:
-                f = line.split("\t")
-                if len(f) < 3:
-                    continue
-                q, t, pid = f[0], f[1], float(f[2])
-                if q not in idx or t not in idx:
-                    continue
-                d = 1.0 - pid / 100.0
-                ia, ib = idx[q], idx[t]
-                # keep the closest (highest identity) if a pair appears more than once
-                if d < dist[ia, ib]:
-                    dist[ia, ib] = dist[ib, ia] = d
-                npair += 1
+    # pass 1: read raw hits, detect whether pident is a fraction (0-1) or a percent (0-100)
+    rows = []
+    max_pid = 0.0
+    with open(res_m8) as fh:
+        for line in fh:
+            f = line.split("\t")
+            if len(f) < 3:
+                continue
+            q, t = f[0], f[1]
+            if q not in idx or t not in idx:
+                continue
+            try:
+                pid = float(f[2])
+            except ValueError:
+                continue
+            rows.append((q, t, pid))
+            max_pid = max(max_pid, pid)
+    scale = 100.0 if max_pid > 1.0 else 1.0
+    log.info("mmseqs pident max=%.3f -> treating as %s", max_pid,
+             "percent (0-100)" if scale == 100.0 else "fraction (0-1)")
+
+    # pass 2: fill (keep the highest identity if a pair appears more than once)
+    npair = 0
+    for q, t, pid in rows:
+        d = 1.0 - pid / scale
+        ia, ib = idx[q], idx[t]
+        if d < dist[ia, ib]:
+            dist[ia, ib] = dist[ib, ia] = d
+        npair += 1
     log.info("parsed %d identity pairs", npair)
     np.fill_diagonal(dist, 0.0)
     return dist
@@ -299,7 +319,7 @@ def main() -> None:
     else:
         if not args.binders:
             raise SystemExit("--binders required for --mode sequence")
-        dist = build_sequence(args.binders, ids, args.threads)
+        dist = build_sequence(args.binders, ids, args.threads, args.out_prefix)
         np.save(f"{args.out_prefix}_sequence.npy", dist)
         write_diagnostics(dist, ids, args.out_prefix, "sequence")
         log.info("wrote %s_sequence.npy", args.out_prefix)
