@@ -20,6 +20,7 @@ dependencies:
   - scipy
   - pandas
   - scikit-learn        # DBSCAN, agglomerative, adjusted Rand/AMI
+  - matplotlib          # characterization figures (characterize_clustering.py)
   - gemmi               # mmCIF handling (available if a script wants it; our parser is dependency-free)
   # --- structural / sequence tools (on PATH once the env is active) ---
   - mmseqs2             # all-vs-all sequence identity (build_distance_matrix.py --mode sequence)
