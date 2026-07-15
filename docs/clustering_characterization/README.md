@@ -1,0 +1,209 @@
+# Clustering the minibinder designs — a characterization
+
+*A walkthrough for Olivia. Goal: understand what "structural" and "sequence" clustering actually
+measure on our designs, and what they tell us. This is characterization only — we are **not** picking
+a set to synthesize yet.*
+
+---
+
+## Why we cluster at all
+
+Latent-X generated a lot of candidate minibinders, and AlphaFold3 folded each one against the
+42-variant PfEMP1 panel. Generating designs is cheap; **making them in the lab is expensive.** So
+before we synthesize anything, we want to know: *how much of this set is redundant?* If two designs
+are basically the same molecule, we only need to make one. Clustering groups "similar" designs so we
+can see how many genuinely-distinct ones we have.
+
+The catch is that "similar" can mean two different things, and they don't have to agree:
+
+- **Structural similarity** — do two designs fold into the same 3D shape?
+- **Sequence similarity** — are two designs built from nearly the same amino-acid string?
+
+We measured both, three ways total, and ran four standard clustering algorithms on each. This doc
+explains what each one saw.
+
+---
+
+## What got clustered
+
+- **5,291** designs had a finished AF3 fold at the on-target antigen (HB3VAR03 CIDRα1.4, the 8VDL
+  target). The designs themselves have no standalone structure files — Latent-X only sent us
+  sequences — so we take the **minibinder chain out of the AF3 complex** as its structure.
+- We drop **95** designs whose model was low-confidence (mean pLDDT < 70; a bad model isn't a
+  trustworthy structure to compare). That leaves **5,196** designs, all 103 amino acids long.
+- Every design is compared to every other design (~14 million pairs), three ways:
+  | View | Tool | Distance = |
+  |------|------|-----------|
+  | **Structure (TM-score)** | US-align | `1 − TM` (0 = identical fold, ~1 = unrelated) |
+  | **Structure (RMSD)** | US-align | backbone RMSD in Ångströms |
+  | **Sequence** | MMseqs2 | `1 − identity` (0 = same sequence, 1 = no shared identity) |
+
+---
+
+## The four clustering algorithms (in one line each)
+
+All four read the same distance table; they just decide "who groups with whom" differently. Running
+several and comparing is a robustness check — if they agree, the grouping is real.
+
+- **DBSCAN** — density: designs packed close together form a cluster; loners stay alone.
+- **Agglomerative** — repeatedly merge the two closest groups until nothing is closer than the cutoff.
+- **GROMOS** — pick the design with the most near-neighbors, call it + its neighbors a cluster, remove, repeat.
+- **k-medoids** — pick representative designs and assign everyone to the nearest one.
+
+Each cluster keeps a **medoid** — the single most central *real* design — as its representative.
+
+---
+
+## What we found
+
+### 1. How close is each design to its nearest neighbor?
+
+![nearest-neighbour histograms](figures/nn_histograms.png)
+
+For every design, we take the distance to its single most-similar neighbor and histogram it. This is
+the core "how redundant is the set?" picture.
+
+- **Sequence (right panel):** there's a small spike right at 0 — those are **~198 designs that are
+  near-identical (>98%) to another design** (true duplicates). But then a gap, and the bulk of designs
+  sit around 80% identity to their closest neighbor. So most designs are *similar but distinct*, not copies.
+- **Structure–TM (left):** a broad hump centered at TM ≈ 0.80. Most designs' closest structural
+  neighbor is "same general fold, not the same structure."
+- **Structure–RMSD (middle):** note the red dashed line (our default 2 Å cutoff) sits way out in the
+  right tail — almost every design is within 2 Å of something. That's a hint the RMSD cutoff is too
+  loose (see figure 5).
+
+**Takeaway:** true duplication is *low*. Latent-X gave us a genuinely varied set, not a pile of copies.
+
+### 2. Redundancy is a choice, not a fixed number
+
+![threshold sweep](figures/threshold_sweep.png)
+
+How many distinct designs you "have" depends entirely on where you draw the similarity line. This plot
+sweeps the cutoff and shows the % of designs that survive as distinct. The dashed lines are our current
+defaults. Two lessons: (a) the sequence and TM curves fall off in a sensible range, but (b) the **RMSD
+default (2 Å) is absurdly far to the right** — at that cutoff nearly everything merges together. RMSD
+needs a much tighter cutoff (~0.5 Å) to mean "near-duplicate." *(This sweep uses single-linkage, which
+merges more aggressively than the four algorithms above, so the exact %s differ from the table — the
+shape is the point.)*
+
+### 3. Cluster sizes: mostly singletons
+
+![cluster sizes](figures/cluster_sizes.png)
+
+At the default cutoffs, most "clusters" are a single design (4,091 singletons for TM; 4,894 for
+sequence). Structure-TM has a tail of real groups up to 107 designs; sequence's biggest group is just
+5. The broken RMSD view (middle) is the odd one out — its loose cutoff smears designs into big
+artificial clusters. **A sea of singletons + a few real groups = a diverse library with a little redundancy.**
+
+### 4. A map of the design space
+
+| Structure (TM) | Sequence (identity) |
+|:--:|:--:|
+| ![tm map](figures/embedding_tm.png) | ![seq map](figures/embedding_sequence.png) |
+
+Each dot is one design, placed so that similar designs are near each other (classical MDS — think of it
+as flattening the 14-million-pairs distance table down to a 2-D picture). Gray = singleton/other; colors
+= the largest clusters. The story is the same in both: a **big diffuse cloud** (thousands of distinct
+designs spread across the space) with a **few tight knots** (the redundant groups). The set is broad.
+
+### 5. Do structure and sequence agree on what's redundant?
+
+![ARI heatmap](figures/ari_heatmap.png)
+
+This grid scores how much each pair of methods agrees (adjusted Rand index; bright = agree, dark =
+don't). Three bright blocks on the diagonal: the four sequence methods strongly agree with each other,
+the TM methods agree, the RMSD methods sort-of agree. But the **structure↔sequence off-diagonal blocks
+are black** — agreement ≈ 0. Structure and sequence flag *different designs* as redundant. That makes
+sense: two designs can share a fold with different sequences, or share a sequence and fold nearly
+identically — the two views catch different things. **This is why we look at both.**
+
+### 6. What the cluster centers actually look like
+
+![cluster centers](figures/cluster_centers.png)
+
+The six largest structural clusters, each shown as its central design. They're all **α-helical
+bundles** (expected for de novo minibinders), but with clearly **different topologies** — 3-helix vs
+4-helix, different packing. So the structural clusters aren't an artifact; they're real, distinct folds.
+
+---
+
+## Bottom line
+
+- The design set is **diverse**, not redundant. Only ~**3%** of designs are near-identical in
+  *sequence* (>90% identity); ~**16%** share a close *fold* (TM ≥ 0.90). Most designs are one of a kind.
+- **Structure and sequence measure different redundancy** (they agree ~0%). Whatever we eventually do,
+  we should decide *which* notion of "the same binder" we care about — they are not interchangeable.
+- The **RMSD cutoff (2 Å) is miscalibrated** and over-merges; TM and sequence behave sensibly. (A fix
+  is a one-line cutoff change if we want the RMSD view.)
+- The designs are **helical bundles** with several distinct topologies.
+
+## What we are *not* doing yet
+
+We have **not** picked a "non-redundant set to synthesize." That needs a decision about which
+similarity to dedup on and how strict to be — a separate conversation, informed by this picture.
+
+---
+
+## Where the data lives (if you want to dig in)
+
+Everything is on **Gemini**, under the lab-space clone (nothing here lives in git — it's too big):
+
+```
+/tgen_labs/altin/alphafold3/workspace/CF-Genesis-Helios-Project/pfemp1/af3_breadth/
+├── inputs/
+│   ├── binders.csv                 # binder_id, sequence  (the 21,759 Latent-X designs)  [also in git]
+│   └── variants/panel.fasta        # the 42 CIDR variants                                 [also in git]
+├── 05_af3/
+│   ├── outputs/                    # THE BIG ONE: 222,013 AF3 complex folds, one dir per <binder>__<variant>
+│   └── inputs_manifest.csv         # maps each fold dir -> binder_id, variant_id
+└── 07_cluster/                     # <-- the clustering (this doc's data)
+    ├── pdbs/                        # one extracted minibinder structure per design (5,291 PDBs)
+    ├── extracted_index.csv          # binder_id -> which fold it came from + mean pLDDT
+    ├── dist_ids.txt                 # the row/column order for every matrix below  (5,196 ids)
+    ├── dist_structural_tm.npy        # 5196 x 5196 distance matrices (numpy; distance = 1 - TM)
+    ├── dist_structural_rmsd.npy      #   (RMSD, Angstrom)
+    ├── dist_sequence.npy             #   (1 - identity)
+    ├── dist_*_nn.csv / dist_*_hist.txt   # nearest-neighbour tables + the histograms in this doc
+    ├── dist_sequence.m8              # raw MMseqs hits (re-parse without re-running)
+    ├── clustering_<view>/<method>/  # membership.csv, centers.csv, centers/*.pdb  (view x method)
+    ├── consensus_*.csv              # cross-method agreement, consensus membership, representatives
+    └── characterization/            # the figures + stats.json in this doc
+```
+
+**Rule of thumb: big data stays on Gemini, small tables travel.** Don't bulk-download
+`05_af3/outputs/` (hundreds of GB, hundreds of thousands of folders). The clustering tables in
+`07_cluster/` are small and fine to pull; the distance matrices are ~110 MB each. See
+`pfemp1/af3_breadth/HANDLING_OUTPUTS.md` for the transfer workflow (use `gemini-data1` for
+laptop↔cluster copies).
+
+**To load and play with it in Python** (on Gemini, or after pulling the small files):
+
+```python
+import numpy as np, pandas as pd
+ids = open("07_cluster/dist_ids.txt").read().split()          # order of rows/cols
+D   = np.load("07_cluster/dist_structural_tm.npy")            # 5196 x 5196, distance = 1 - TM
+memb = pd.read_csv("07_cluster/clustering_structural_tm/gromos/membership.csv")   # who's in which cluster
+idx  = pd.read_csv("07_cluster/extracted_index.csv")          # provenance + pLDDT per design
+# e.g. the 10 designs most similar to design 0:
+order = D[0].argsort()[1:11]
+print([ids[i] for i in order])
+```
+
+The scripts that produced all of this are in `pfemp1/af3_breadth/scripts/`
+(`extract_binder_chains.py`, `build_distance_matrix.py`, `cluster_redundancy.py`,
+`compare_clusterings.py`, `characterize_clustering.py`) — each takes `--help`. Run them in the
+`helios` conda env (`conda env create -f environment.yml` at the repo root).
+
+## Reproduce this
+
+Everything here is regenerable (see `pfemp1/af3_breadth/`):
+
+```bash
+# 1. cluster (on Gemini; US-align + MMseqs, four methods each; ~overnight for US-align)
+sbatch hpc/cluster_structures.sbatch /scratch/.../05_af3/outputs
+# 2. characterization figures + stats
+python3 scripts/characterize_clustering.py --cluster_dir 07_cluster --out_dir 07_cluster/characterization
+# 3. cluster-center structure renders (local, VMD): the 1x6 montage in figure 6
+```
+
+`stats.json` (next to this file) holds the exact numbers each figure quotes.

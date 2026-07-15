@@ -1,0 +1,124 @@
+{
+  "n_designs": 5196,
+  "views": {
+    "structural_tm": {
+      "title": "Structure (US-align TM)",
+      "default_cutoff": 0.1,
+      "nn_quantiles": {
+        "0.01": 0.0077,
+        "0.05": 0.0246,
+        "0.1": 0.0447,
+        "0.25": 0.112,
+        "0.5": 0.1948
+      },
+      "methods": {
+        "dbscan": {
+          "n_clusters": 4272,
+          "pct_redundant": 17.8
+        },
+        "agglomerative": {
+          "n_clusters": 4413,
+          "pct_redundant": 15.1
+        },
+        "gromos": {
+          "n_clusters": 4355,
+          "pct_redundant": 16.2
+        },
+        "kmedoids": {
+          "n_clusters": 4355,
+          "pct_redundant": 16.2
+        }
+      }
+    },
+    "structural_rmsd": {
+      "title": "Structure (RMSD)",
+      "default_cutoff": 2.0,
+      "nn_quantiles": {
+        "0.01": 0.2995,
+        "0.05": 0.51,
+        "0.1": 0.68,
+        "0.25": 1.0,
+        "0.5": 1.31
+      },
+      "methods": {
+        "dbscan": {
+          "n_clusters": 213,
+          "pct_redundant": 95.9
+        },
+        "agglomerative": {
+          "n_clusters": 2134,
+          "pct_redundant": 58.9
+        },
+        "gromos": {
+          "n_clusters": 1021,
+          "pct_redundant": 80.4
+        },
+        "kmedoids": {
+          "n_clusters": 1021,
+          "pct_redundant": 80.4
+        }
+      }
+    },
+    "sequence": {
+      "title": "Sequence (MMseqs id)",
+      "default_cutoff": 0.1,
+      "nn_quantiles": {
+        "0.01": 0.0,
+        "0.05": 0.091,
+        "0.1": 0.1,
+        "0.25": 0.167,
+        "0.5": 0.2
+      },
+      "methods": {
+        "dbscan": {
+          "n_clusters": 5036,
+          "pct_redundant": 3.1
+        },
+        "agglomerative": {
+          "n_clusters": 5050,
+          "pct_redundant": 2.8
+        },
+        "gromos": {
+          "n_clusters": 5038,
+          "pct_redundant": 3.0
+        },
+        "kmedoids": {
+          "n_clusters": 5038,
+          "pct_redundant": 3.0
+        }
+      }
+    }
+  },
+  "rendered_centers": [
+    {
+      "cluster_id": "1",
+      "medoid_id": "439583a9-5ef7-4444-b6d3-3f908749ac2b",
+      "cluster_size": "107"
+    },
+    {
+      "cluster_id": "2",
+      "medoid_id": "166930a7-28ab-4d44-b672-a6f63bb6c2ee",
+      "cluster_size": "43"
+    },
+    {
+      "cluster_id": "3",
+      "medoid_id": "87e32773-3d58-4fac-a9a0-4a0eb0f4e82b",
+      "cluster_size": "40"
+    },
+    {
+      "cluster_id": "4",
+      "medoid_id": "3b537984-c231-43c5-8e07-4a2f0a64d732",
+      "cluster_size": "29"
+    },
+    {
+      "cluster_id": "5",
+      "medoid_id": "b6ae3b56-70a2-4f4b-a2d5-3cf76ced7877",
+      "cluster_size": "29"
+    },
+    {
+      "cluster_id": "6",
+      "medoid_id": "1d538bf6-d9c7-47b8-983d-5cfc60f68195",
+      "cluster_size": "23"
+    }
+  ]
+}

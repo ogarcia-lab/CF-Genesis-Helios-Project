@@ -57,6 +57,10 @@ tmp/
 !manuscript/figures/*.pdf
 !manuscript/main.pdf
 
+# handoff docs (small figures + the walkthrough travel with the repo so GitHub renders them)
+!docs/**/*.png
+!docs/**/*.json
+
 # canonical inputs + worked example travel with the repo for reproducibility (small)
 !pfemp1/data/*.pdb
 !bindcraft_8vdl_example/**/*.pdb
