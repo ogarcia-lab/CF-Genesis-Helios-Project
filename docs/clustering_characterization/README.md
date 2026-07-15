@@ -40,6 +40,67 @@ explains what each one saw.
 
 ---
 
+## How each similarity is computed
+
+All three reduce a pair of designs to one number; we then cluster on **distance** (0 = identical).
+A useful fact throughout: **every design is exactly 103 residues long**, which simplifies the
+structural comparisons (below).
+
+### Structure — RMSD (root-mean-square deviation)
+
+First superimpose the two structures to minimize the average squared distance between corresponding
+atoms — the optimal rotation $R$ and translation $t$ come from the **Kabsch algorithm** — then:
+
+$$\mathrm{RMSD} = \sqrt{\frac{1}{N}\sum_{i=1}^{N} \left\lVert \mathbf{r}^{A}_{i} - (R\,\mathbf{r}^{B}_{i} + t) \right\rVert^{2}}$$
+
+where $N$ is the number of compared atoms (the aligned residues of the two 103-mers) and
+$\mathbf{r}^{A}_i,\mathbf{r}^{B}_i$ are their coordinates. Units are **Ångströms**; 0 = perfect
+overlay, and we use `distance = RMSD` directly.
+
+Because it averages *squared* deviations, RMSD is dominated by the worst-fitting residues — a single
+floppy terminus can inflate it even if the core matches perfectly. But since all our designs are the
+**same length**, RMSD values are directly comparable across every pair (no size confound), which makes
+it a clean, physically-interpretable structural metric here.
+
+### Structure — TM-score (template-modeling score)
+
+Same superposition, but instead of averaging squared distances it sums a per-residue score that
+*saturates* — so far-apart residues stop mattering:
+
+$$\mathrm{TM} = \max\left[\;\frac{1}{L}\sum_{i=1}^{L_{\mathrm{aln}}} \frac{1}{1 + (d_i/d_0)^2}\;\right]$$
+
+- $L$ = length of the reference chain (here 103); $L_{\mathrm{aln}}$ = number of aligned residue pairs
+- $d_i$ = distance between the $i$-th aligned pair after superposition
+- $d_0 = 1.24\,\sqrt[3]{\,L-15\,} - 1.8$ — a length-dependent length scale ($\approx 3.7$ Å for $L=103$)
+- the $\max$ is taken over superpositions/alignments
+
+Each residue contributes between 1 (perfectly overlaid) and $\to 0$ (far apart), so
+$\mathrm{TM}\in[0,1]$ and — unlike RMSD — a few outlier residues can't wreck it; it reports how well
+the **core fold** agrees. The $1/L$ normalization makes it length-independent (its usual advantage
+over RMSD — though with our constant 103-mers that advantage isn't doing much work). Rule of thumb:
+$\mathrm{TM} > 0.5$ ≈ same fold, $\mathrm{TM} \approx 0.17$ ≈ two random structures. We use
+`distance = 1 − TM`.
+
+*(Both RMSD and TM come out of the same **US-align** superposition; it reports TM normalized by each
+chain's length and we take the larger of the two.)*
+
+### Sequence — MMseqs2 percent identity
+
+No structure at all — just the amino-acid strings. **MMseqs2** aligns two sequences (a fast k-mer
+prefilter, then a gapped Smith–Waterman alignment) and reports **percent identity**:
+
+$$\mathrm{identity} = \frac{\text{number of identical aligned residues}}{\text{alignment length}}$$
+
+e.g. two 103-mers differing at 10 positions → $93/103 \approx 0.90$. Because our designs are all
+full-length 103-mers, the alignment usually spans the whole sequence. We use
+`distance = 1 − identity` (0 = same sequence, 1 = nothing in common).
+
+Note that two designs can be nearly identical in **sequence** yet differ slightly in **fold**, or
+share a fold with quite different sequences — which is exactly why the sequence and structure views
+disagree (Figure 5).
+
+---
+
 ## The four clustering algorithms (in one line each)
 
 All four read the same distance table; they just decide "who groups with whom" differently. Running
@@ -92,8 +153,9 @@ shape is the point.)*
 
 At the default cutoffs, most "clusters" are a single design (4,091 singletons for TM; 4,894 for
 sequence). Structure-TM has a tail of real groups up to 107 designs; sequence's biggest group is just
-5. The broken RMSD view (middle) is the odd one out — its loose cutoff smears designs into big
-artificial clusters. **A sea of singletons + a few real groups = a diverse library with a little redundancy.**
+5. The RMSD view (middle) is the odd one out only because its **cutoff** (2 Å) is set too loose — the
+metric is fine, but at that threshold it smears distinct designs into big clusters (fixed by a tighter
+cutoff, ~0.5 Å). **A sea of singletons + a few real groups = a diverse library with a little redundancy.**
 
 ### 4. A map of the design space
 
@@ -133,8 +195,9 @@ bundles** (expected for de novo minibinders), but with clearly **different topol
   *sequence* (>90% identity); ~**16%** share a close *fold* (TM ≥ 0.90). Most designs are one of a kind.
 - **Structure and sequence measure different redundancy** (they agree ~0%). Whatever we eventually do,
   we should decide *which* notion of "the same binder" we care about — they are not interchangeable.
-- The **RMSD cutoff (2 Å) is miscalibrated** and over-merges; TM and sequence behave sensibly. (A fix
-  is a one-line cutoff change if we want the RMSD view.)
+- The **RMSD *cutoff* (2 Å) was set too loose** and over-merges — the RMSD *metric* is perfectly good
+  here (all designs are the same length, so RMSD is directly comparable), it just needs a tighter
+  cutoff (~0.5 Å); a one-line change. TM and sequence behave sensibly at their defaults.
 - The designs are **helical bundles** with several distinct topologies.
 
 ## What we are *not* doing yet
