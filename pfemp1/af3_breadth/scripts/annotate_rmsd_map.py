@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""
+annotate_rmsd_map.py -- box + label the clusters on the RMSD design-space map, and pull out the
+structures they correspond to (plus one genuinely distant design for contrast).
+
+Produces a figure where each of the top-N RMSD clusters is boxed and labelled (C1, C2, ...), so the
+map can be shown next to renders of those cluster centers -- "here is a knot on the map, and here is
+what that knot's design actually looks like". Also picks one **outlier**: the design with the largest
+mean RMSD to all the cluster centers (chosen from the REAL distance matrix, not the lossy 2-D
+projection), marked on the map as a contrast structure.
+
+Outputs into <out_dir>:
+    embedding_rmsd_annotated.png   the map with labelled boxes + the outlier marked
+    structures/<label>_<binder_id>.pdb   medoid of each boxed cluster + the outlier
+    structures/labels.csv          label,binder_id,cluster_size,role,mds_x,mds_y
+
+Then render structures/*.pdb locally (see scripts/render_cluster_centers.sh) and montage them in
+label order next to the map.
+
+Usage
+-----
+    python3 scripts/annotate_rmsd_map.py --cluster_dir 07_cluster \\
+        --out_dir 07_cluster/characterization/rmsd_annotated --top_clusters 5
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import logging
+import shutil
+import sys
+from pathlib import Path
+
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from characterize_clustering import classical_mds, read_membership   # noqa: E402
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                    stream=sys.stdout)
+log = logging.getLogger(__name__)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--cluster_dir", required=True, type=Path)
+    ap.add_argument("--out_dir", required=True, type=Path)
+    ap.add_argument("--method", default="gromos", help="which clustering to box (default gromos)")
+    ap.add_argument("--top_clusters", type=int, default=5)
+    args = ap.parse_args()
+
+    cd = args.cluster_dir
+    ids = [ln.strip() for ln in open(cd / "dist_ids.txt") if ln.strip()]
+    idx = {b: i for i, b in enumerate(ids)}
+    D = np.asarray(np.load(cd / "dist_structural_rmsd.npy"), dtype=np.float64)
+    D = np.maximum(D, D.T); np.fill_diagonal(D, 0.0)
+
+    memb = read_membership(cd / f"clustering_structural_rmsd" / args.method / "membership.csv")
+    labels = np.array([memb.get(b, -1) for b in ids])
+
+    # medoid of each cluster, from centers.csv (written by cluster_redundancy.py)
+    centers = {}
+    with open(cd / "clustering_structural_rmsd" / args.method / "centers.csv", newline="") as fh:
+        for r in csv.DictReader(fh):
+            centers[int(r["cluster_id"])] = (r["medoid_id"], int(r["cluster_size"]))
+
+    top = [c for c, (_m, s) in sorted(centers.items(), key=lambda kv: -kv[1][1]) if s > 1][:args.top_clusters]
+    log.info("boxing top %d RMSD clusters (sizes %s)", len(top), [centers[c][1] for c in top])
+
+    log.info("computing MDS coords (n=%d) ...", len(ids))
+    xy = classical_mds(D, 2)
+
+    # --- outlier: max MEAN TRUE RMSD to the cluster medoids (not an MDS-space pick) -----------
+    med_idx = [idx[centers[c][0]] for c in top]
+    mean_to_meds = D[:, med_idx].mean(axis=1)
+    in_a_box = np.isin(labels, top)
+    mean_to_meds_masked = np.where(in_a_box, -np.inf, mean_to_meds)
+    out_i = int(mean_to_meds_masked.argmax())
+    log.info("outlier: %s  (mean RMSD to the %d cluster centers = %.2f A)",
+             ids[out_i], len(top), mean_to_meds[out_i])
+
+    # --- figure ------------------------------------------------------------------------------
+    fig, ax = plt.subplots(figsize=(7.4, 7.0))
+    ax.scatter(xy[:, 0], xy[:, 1], s=6, c="#D5D5D5", alpha=0.6, linewidths=0, label="other designs")
+    cmap = plt.get_cmap("tab10")
+    rows = []
+    for k, c in enumerate(top):
+        m = labels == c
+        pts = xy[m]
+        col = cmap(k % 10)
+        ax.scatter(pts[:, 0], pts[:, 1], s=26, color=col, edgecolors="k", linewidths=0.3, zorder=3)
+        pad = 0.06 * max(xy[:, 0].ptp(), xy[:, 1].ptp())
+        x0, y0 = pts[:, 0].min() - pad, pts[:, 1].min() - pad
+        w, h = pts[:, 0].ptp() + 2 * pad, pts[:, 1].ptp() + 2 * pad
+        ax.add_patch(Rectangle((x0, y0), w, h, fill=False, ec=col, lw=2, zorder=4))
+        ax.annotate(f"C{k+1}  (n={centers[c][1]})", (x0 + w / 2, y0 + h), ha="center", va="bottom",
+                    fontsize=11, fontweight="bold", color=col, zorder=5)
+        mi = idx[centers[c][0]]
+        rows.append({"label": f"C{k+1}", "binder_id": centers[c][0], "cluster_size": centers[c][1],
+                     "role": "cluster_medoid", "mds_x": round(float(xy[mi, 0]), 4),
+                     "mds_y": round(float(xy[mi, 1]), 4)})
+    # outlier marker
+    ax.scatter(xy[out_i, 0], xy[out_i, 1], s=170, marker="*", color="black", zorder=6)
+    ax.annotate("OUT\n(far from all)", (xy[out_i, 0], xy[out_i, 1]), ha="center", va="top",
+                fontsize=10, fontweight="bold", xytext=(0, -12), textcoords="offset points", zorder=6)
+    rows.append({"label": "OUT", "binder_id": ids[out_i], "cluster_size": 1, "role": "outlier",
+                 "mds_x": round(float(xy[out_i, 0]), 4), "mds_y": round(float(xy[out_i, 1]), 4)})
+
+    ax.set_title("RMSD design space: the boxed clusters (C1-C%d) and one distant design (OUT)\n"
+                 "classical MDS of the RMSD matrix; boxes = near-identical-backbone groups (<=0.5 A)"
+                 % len(top), fontsize=11)
+    ax.set_xlabel("MDS axis 1"); ax.set_ylabel("MDS axis 2")
+    ax.legend(fontsize=8, loc="best")
+    fig.tight_layout()
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(args.out_dir / "embedding_rmsd_annotated.png", dpi=150)
+    plt.close(fig)
+
+    # --- export the structures ----------------------------------------------------------------
+    sdir = args.out_dir / "structures"; sdir.mkdir(parents=True, exist_ok=True)
+    for r in rows:
+        src = cd / "pdbs" / f"{r['binder_id']}.pdb"
+        if src.exists():
+            shutil.copy2(src, sdir / f"{r['label']}_{r['binder_id']}.pdb")
+        else:
+            log.warning("missing PDB for %s (%s)", r["label"], r["binder_id"])
+    with open(sdir / "labels.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["label", "binder_id", "cluster_size", "role", "mds_x", "mds_y"])
+        w.writeheader(); w.writerows(rows)
+
+    log.info("wrote %s and %d structures -> %s",
+             args.out_dir / "embedding_rmsd_annotated.png", len(rows), sdir)
+
+
+if __name__ == "__main__":
+    main()
