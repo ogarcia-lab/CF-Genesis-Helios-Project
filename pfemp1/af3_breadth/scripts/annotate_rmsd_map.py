@@ -139,8 +139,8 @@ def main():
     axA.set_title("A.  Whole RMSD design space\n(the boxed groups sit in one small region; OUT is far away)",
                   fontsize=11)
     axB.set_xlim(zx0, zx1); axB.set_ylim(zy0, zy1)
-    axB.set_title("B.  Zoom: the near-identical-backbone clusters ($\\leq$0.5 $\\AA$)\n"
-                  "C1-C%d — boxes overlap because 2-D MDS squashes them, not because they merge"
+    axB.set_title("B.  Zoom: near-identical-backbone clusters C1-C%d ($\\leq$0.5 $\\AA$)\n"
+                  "(boxes overlap from the 2-D projection, not because the groups merge)"
                   % len(top), fontsize=11)
     for ax in (axA, axB):
         ax.set_xlabel("MDS axis 1"); ax.set_ylabel("MDS axis 2")
