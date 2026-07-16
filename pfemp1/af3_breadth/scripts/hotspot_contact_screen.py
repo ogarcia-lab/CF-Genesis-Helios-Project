@@ -169,10 +169,26 @@ def main():
     args = ap.parse_args()
 
     hmap = load_map(args.hotspot_map)
-    tasks = []
+    # manifest is the pred_id -> (binder, variant) lookup, but it lists ALL pairs; only a fraction
+    # have folds on disk. So enumerate the ACTUAL fold dirs and look each up (falling back to the
+    # dir-name split), instead of walking 900k manifest rows that are mostly missing.
+    man = {}
     with open(args.manifest, newline="") as fh:
         for r in csv.DictReader(fh):
-            tasks.append((r["pred_id"], r["binder_id"], r["variant_id"]))
+            man[r["pred_id"]] = (r["binder_id"], r["variant_id"])
+    tasks = []
+    with __import__("os").scandir(args.af3_out_dir) as it:
+        for e in it:
+            if not e.is_dir() or SEP not in e.name:
+                continue
+            bv = man.get(e.name)
+            if bv is None:
+                b, v = e.name.split(SEP, 1)     # fallback: pred_id == binder__variant
+            else:
+                b, v = bv
+            tasks.append((e.name, b, v))
+    tasks.sort()                                # deterministic order for --start/--count sharding
+    log.info("found %d fold dirs on disk", len(tasks))
     end = len(tasks) if args.count == 0 else min(len(tasks), args.start + args.count)
     tasks = tasks[args.start:end]
     if args.limit:
