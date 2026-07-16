@@ -51,9 +51,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
                     stream=sys.stdout)
 log = logging.getLogger(__name__)
 
+# (tag, title, x-axis label, default cutoff shown on plots). The cutoffs are overridable at the CLI
+# (--tm_cutoff / --rmsd_cutoff / --seq_cutoff) so the marked line matches the clustering that was run.
 VIEWS = [
     ("structural_tm",   "Structure (US-align TM)", "1 - TM-score",     0.10),
-    ("structural_rmsd", "Structure (RMSD)",        "RMSD (Angstrom)",  2.00),
+    ("structural_rmsd", "Structure (RMSD)",        "RMSD (Angstrom)",  0.50),
     ("sequence",        "Sequence (MMseqs id)",    "1 - identity",     0.10),
 ]
 METHODS = ["dbscan", "agglomerative", "gromos", "kmedoids"]
@@ -262,7 +264,17 @@ def main():
     ap.add_argument("--cluster_dir", required=True, type=Path)
     ap.add_argument("--out_dir", required=True, type=Path)
     ap.add_argument("--top_centers", type=int, default=6)
+    ap.add_argument("--tm_cutoff", type=float, help="override the TM cutoff drawn on plots")
+    ap.add_argument("--rmsd_cutoff", type=float, help="override the RMSD cutoff drawn on plots")
+    ap.add_argument("--seq_cutoff", type=float, help="override the sequence cutoff drawn on plots")
     args = ap.parse_args()
+
+    # keep the marked cutoff lines consistent with the clustering that was actually run
+    overrides = {"structural_tm": args.tm_cutoff, "structural_rmsd": args.rmsd_cutoff,
+                 "sequence": args.seq_cutoff}
+    for i, (tag, title, xlab, cut) in enumerate(VIEWS):
+        if overrides[tag] is not None:
+            VIEWS[i] = (tag, title, xlab, overrides[tag])
 
     figs = args.out_dir / "figures"
     figs.mkdir(parents=True, exist_ok=True)
