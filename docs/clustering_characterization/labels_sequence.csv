@@ -1,0 +1,7 @@
+label,binder_id,cluster_size,role,mds_x,mds_y
+C1,8eabe3e8-fcb8-4a43-9275-f5707be52c37,5,cluster_medoid,0.0563,0.0248
+C2,dd755cfb-a8aa-40c2-a805-2df38ab91bda,4,cluster_medoid,0.0116,0.0102
+C3,20a3c931-91d9-4da4-be41-0ea90bb9e4d0,3,cluster_medoid,-0.0216,0.0074
+C4,71403d12-4a0f-4f27-840c-a256f5a4d40e,3,cluster_medoid,-0.0368,-0.0234
+C5,7dd0755e-aa1f-47dd-b5cb-094e93f6727a,3,cluster_medoid,-0.0246,0.0133
+OUT,0003ddd6-c818-4b4c-8cf1-39d0aa6d741e,1,outlier,-0.024,0.0029

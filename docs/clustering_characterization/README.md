@@ -273,29 +273,54 @@ The six largest structural clusters (TM view), each shown as its central design.
 bundles** (common for de novo minibinders), but with clearly **different topologies** — 3-helix vs
 4-helix, different packing. So the structural clusters aren't an artifact; they're real, distinct folds.
 
-### 7. From the map to the structures — and one design that's nothing like them
+### 7. From the map to the structures — the three views compared
 
-![annotated RMSD map](figures/embedding_rmsd_annotated.png)
+Same treatment for each view: box the five biggest clusters on its map (**C1–C5**), then render those
+exact cluster centers. Each view also gets an **OUT** — the design with the largest *mean distance to
+all five centers*, **measured in that view's own metric on the real distance matrix**, not by eyeballing
+the map (with only ~24% of the structure visible, "looks far away" proves nothing).
 
-Panel **A** is the whole RMSD design space; panel **B** zooms the corner where the
-near-identical-backbone clusters live, with the five biggest boxed (**C1–C5**). The ★ in panel A is
-**OUT** — the design with the largest *mean RMSD to all five cluster centers* (5.1 Å). Note OUT was
-picked from the **real distance matrix**, not by eyeballing the map: since the 2-D projection is lossy,
-"looks far away" could be an artifact, whereas "5.1 Å from every cluster center" is a fact about the
-structures. (Also note the C1–C4 boxes overlap in panel B — that's the projection squashing them
-together, *not* the clusters merging; they're distinct groups at ≤0.5 Å in true RMSD.)
+Read the maps as: panel **A** = whole space with OUT starred; panel **B** = zoom on the clusters. In all
+three, boxes overlap in panel B — that's the projection squashing distinct groups together, *not* the
+clusters merging.
 
-Now the payoff — here are those exact designs:
+#### Structure — TM (same fold, TM ≥ 0.90)
 
-![RMSD cluster centers and the outlier](figures/rmsd_cluster_structures.png)
+| | |
+|:--:|:--:|
+| ![tm map](figures/map_structural_tm.png) | ![tm centers](figures/centers_structural_tm.png) |
 
-**C1–C5 are five variations on an α-helical bundle. OUT is a β-sheet.** (VMD colours secondary
-structure: purple = helix, yellow = β-strand, cyan = turn.) The redundant knots on the map are helical
-designs that differ only in packing details — while a design sitting far out in the empty part of the
-space is a completely different fold class. That is what "the design space is broad" actually looks
-like, structurally.
+#### Structure — RMSD (near-identical backbone, ≤ 0.5 Å)
 
-`rmsd_cluster_labels.csv` (next to this doc) maps each label to its `binder_id` if you want to pull the
+| | |
+|:--:|:--:|
+| ![rmsd map](figures/map_structural_rmsd.png) | ![rmsd centers](figures/centers_structural_rmsd.png) |
+
+#### Sequence — MMseqs identity (≥ 90%)
+
+| | |
+|:--:|:--:|
+| ![seq map](figures/map_sequence.png) | ![seq centers](figures/centers_sequence.png) |
+
+**What the comparison shows** (VMD colours secondary structure: purple = helix, yellow = β-strand,
+cyan = turn):
+
+- **Both structural views put a β-sheet design at the extreme.** TM's outlier is a near-pure β-barrel;
+  RMSD's is a β-sheet (5.1 Å from every center). That's a sanity check that these metrics do what they
+  claim: the most structurally-distant thing from a pile of helical bundles is a β fold.
+- **The sequence view's outlier is an ordinary α-helical bundle.** It is the design sharing the least
+  sequence with anything — and it's structurally unremarkable. **Being sequence-unique tells you nothing
+  about being structurally unusual.** This is the ARI ≈ 0 result from §5 made visible: the two views
+  really are measuring different things.
+- **The sequence cluster centers don't share an architecture** — C1–C4 are helical bundles of *different*
+  topologies and **C5 is mixed α/β**. Sequence clustering groups by string, and the folds come out mixed.
+  The structural cluster centers, by contrast, are all variations on one helical theme — as they must be,
+  since that's what those metrics select on.
+- **The knots are helical; the cloud is not.** Every view's redundant groups are helical bundles, yet the
+  designs out in the empty space include β and α/β folds. "The design space is broad" isn't just a number —
+  it's different fold classes.
+
+`labels_<view>.csv` (next to this doc) maps each label to its `binder_id` if you want to pull the
 structures yourself.
 
 ---
