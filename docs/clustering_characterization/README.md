@@ -258,9 +258,34 @@ at both.**
 
 ![cluster centers](figures/cluster_centers.png)
 
-The six largest structural clusters, each shown as its central design. They're all **α-helical
-bundles** (expected for de novo minibinders), but with clearly **different topologies** — 3-helix vs
+The six largest structural clusters (TM view), each shown as its central design. They're all **α-helical
+bundles** (common for de novo minibinders), but with clearly **different topologies** — 3-helix vs
 4-helix, different packing. So the structural clusters aren't an artifact; they're real, distinct folds.
+
+### 7. From the map to the structures — and one design that's nothing like them
+
+![annotated RMSD map](figures/embedding_rmsd_annotated.png)
+
+Panel **A** is the whole RMSD design space; panel **B** zooms the corner where the
+near-identical-backbone clusters live, with the five biggest boxed (**C1–C5**). The ★ in panel A is
+**OUT** — the design with the largest *mean RMSD to all five cluster centers* (5.1 Å). Note OUT was
+picked from the **real distance matrix**, not by eyeballing the map: since the 2-D projection is lossy,
+"looks far away" could be an artifact, whereas "5.1 Å from every cluster center" is a fact about the
+structures. (Also note the C1–C4 boxes overlap in panel B — that's the projection squashing them
+together, *not* the clusters merging; they're distinct groups at ≤0.5 Å in true RMSD.)
+
+Now the payoff — here are those exact designs:
+
+![RMSD cluster centers and the outlier](figures/rmsd_cluster_structures.png)
+
+**C1–C5 are five variations on an α-helical bundle. OUT is a β-sheet.** (VMD colours secondary
+structure: purple = helix, yellow = β-strand, cyan = turn.) The redundant knots on the map are helical
+designs that differ only in packing details — while a design sitting far out in the empty part of the
+space is a completely different fold class. That is what "the design space is broad" actually looks
+like, structurally.
+
+`rmsd_cluster_labels.csv` (next to this doc) maps each label to its `binder_id` if you want to pull the
+structures yourself.
 
 ---
 
@@ -279,7 +304,9 @@ bundles** (expected for de novo minibinders), but with clearly **different topol
 - All designs are exactly **103 aa**, so RMSD is directly comparable across every pair (TM's
   length-normalization isn't doing much work here); at the near-duplicate cutoff (0.5 Å) it agrees with
   sequence that ~3% are near-identical.
-- The designs are **helical bundles** with several distinct topologies.
+- The **redundant groups** are α-helical bundles with several distinct topologies — but the design set
+  as a whole is **not** all-helical: a design pulled from the empty part of the RMSD map turns out to be
+  a **β-sheet** fold (§7). The knots are helical; the broad cloud spans more than that.
 
 ## What we are *not* doing yet
 
