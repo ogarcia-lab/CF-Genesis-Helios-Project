@@ -129,9 +129,9 @@ the core "how redundant is the set?" picture.
   sit around 80% identity to their closest neighbor. So most designs are *similar but distinct*, not copies.
 - **Structure–TM (left):** a broad hump centered at TM ≈ 0.80. Most designs' closest structural
   neighbor is "same general fold, not the same structure."
-- **Structure–RMSD (middle):** note the red dashed line (our default 2 Å cutoff) sits way out in the
-  right tail — almost every design is within 2 Å of something. That's a hint the RMSD cutoff is too
-  loose (see figure 5).
+- **Structure–RMSD (middle):** the red dashed line (0.5 Å) sits in the near-duplicate left tail — only
+  ~5% of designs have a backbone that close to another. (We originally set this cutoff to 2 Å, which
+  was far too loose and merged almost everything; 0.5 Å is the "near-identical backbone" threshold.)
 
 **Takeaway:** true duplication is *low*. Latent-X gave us a genuinely varied set, not a pile of copies.
 
@@ -141,21 +141,20 @@ the core "how redundant is the set?" picture.
 
 How many distinct designs you "have" depends entirely on where you draw the similarity line. This plot
 sweeps the cutoff and shows the % of designs that survive as distinct. The dashed lines are our current
-defaults. Two lessons: (a) the sequence and TM curves fall off in a sensible range, but (b) the **RMSD
-default (2 Å) is absurdly far to the right** — at that cutoff nearly everything merges together. RMSD
-needs a much tighter cutoff (~0.5 Å) to mean "near-duplicate." *(This sweep uses single-linkage, which
-merges more aggressively than the four algorithms above, so the exact %s differ from the table — the
-shape is the point.)*
+defaults (TM 0.10, RMSD 0.5 Å, sequence 0.10). The lesson: each metric has its own sensible range, and
+the redundancy count you report is a **choice of threshold**, not a fixed fact — e.g. an RMSD cut of
+0.5 Å ("near-identical backbone") flags far fewer designs than 2 Å would ("vaguely similar"). *(This
+sweep uses single-linkage, which merges more aggressively than the four algorithms in the table, so the
+exact %s differ — the shape is the point.)*
 
 ### 3. Cluster sizes: mostly singletons
 
 ![cluster sizes](figures/cluster_sizes.png)
 
-At the default cutoffs, most "clusters" are a single design (4,091 singletons for TM; 4,894 for
-sequence). Structure-TM has a tail of real groups up to 107 designs; sequence's biggest group is just
-5. The RMSD view (middle) is the odd one out only because its **cutoff** (2 Å) is set too loose — the
-metric is fine, but at that threshold it smears distinct designs into big clusters (fixed by a tighter
-cutoff, ~0.5 Å). **A sea of singletons + a few real groups = a diverse library with a little redundancy.**
+At the default cutoffs, most "clusters" are a single design — **all three views are singleton-dominated**
+(TM 4,091 singletons, RMSD ~4,950, sequence 4,894). Structure-TM (TM ≥ 0.90 = "same fold") has the
+longest tail, up to 107 designs; RMSD at 0.5 Å ("near-identical backbone") and sequence both top out
+around 5–25. **A sea of singletons + a few small groups = a diverse library with a little redundancy.**
 
 ### 4. A map of the design space
 
@@ -173,11 +172,13 @@ designs spread across the space) with a **few tight knots** (the redundant group
 ![ARI heatmap](figures/ari_heatmap.png)
 
 This grid scores how much each pair of methods agrees (adjusted Rand index; bright = agree, dark =
-don't). Three bright blocks on the diagonal: the four sequence methods strongly agree with each other,
-the TM methods agree, the RMSD methods sort-of agree. But the **structure↔sequence off-diagonal blocks
-are black** — agreement ≈ 0. Structure and sequence flag *different designs* as redundant. That makes
-sense: two designs can share a fold with different sequences, or share a sequence and fold nearly
-identically — the two views catch different things. **This is why we look at both.**
+don't). Three bright blocks on the diagonal — the four methods *within* each view (TM, RMSD, sequence)
+agree with each other — plus some **TM↔RMSD** agreement (both are structural). But the
+**structure↔sequence off-diagonal blocks are black** — agreement ≈ 0. Structure and sequence flag
+*different designs* as redundant, and this holds even with the RMSD cutoff corrected (it isn't an
+artifact). That makes sense: two designs can share a fold with different sequences, or share a
+sequence and fold slightly differently — the two views catch different things. **This is why we look
+at both.**
 
 ### 6. What the cluster centers actually look like
 
@@ -191,13 +192,19 @@ bundles** (expected for de novo minibinders), but with clearly **different topol
 
 ## Bottom line
 
-- The design set is **diverse**, not redundant. Only ~**3%** of designs are near-identical in
-  *sequence* (>90% identity); ~**16%** share a close *fold* (TM ≥ 0.90). Most designs are one of a kind.
-- **Structure and sequence measure different redundancy** (they agree ~0%). Whatever we eventually do,
-  we should decide *which* notion of "the same binder" we care about — they are not interchangeable.
-- The **RMSD *cutoff* (2 Å) was set too loose** and over-merges — the RMSD *metric* is perfectly good
-  here (all designs are the same length, so RMSD is directly comparable), it just needs a tighter
-  cutoff (~0.5 Å); a one-line change. TM and sequence behave sensibly at their defaults.
+- The design set is **diverse**, not redundant. Redundancy depends on which measure you use:
+  ~**3%** are near-identical in *sequence* (≥90% identity), ~**3%** are near-identical in *backbone*
+  (RMSD ≤ 0.5 Å), and ~**16%** share a close *fold* at the looser "same-fold" bar (TM ≥ 0.90). Most
+  designs are one of a kind.
+- Requiring **agreement across all three views** (the consensus), only **167 of 5,196 designs
+  (3.2%)** are redundant — i.e. **5,029 are distinct** by any reasonable measure. That's the
+  hard-core, defensible redundancy number.
+- **Structure and sequence measure different redundancy** (they agree ~0%, even with RMSD corrected).
+  Whatever we eventually do, we should decide *which* notion of "the same binder" we care about — they
+  are not interchangeable.
+- All designs are exactly **103 aa**, so RMSD is directly comparable across every pair (TM's
+  length-normalization isn't doing much work here); at the near-duplicate cutoff (0.5 Å) it agrees with
+  sequence that ~3% are near-identical.
 - The designs are **helical bundles** with several distinct topologies.
 
 ## What we are *not* doing yet
