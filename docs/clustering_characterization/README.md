@@ -167,6 +167,77 @@ as flattening the 14-million-pairs distance table down to a 2-D picture). Gray =
 = the largest clusters. The story is the same in both: a **big diffuse cloud** (thousands of distinct
 designs spread across the space) with a **few tight knots** (the redundant groups). The set is broad.
 
+#### Where the map comes from (and what the axes mean)
+
+**First, the distance matrix.** Everything — both the clustering and these maps — runs off one big
+table. Using the formulas in ["How each similarity is computed"](#how-each-similarity-is-computed) we
+compare **every design against every other design** and write each distance into a grid: design *i*
+down the side, design *j* across the top, and cell (*i, j*) = how different they are (0 on the diagonal,
+since a design is identical to itself; and the grid is symmetric, *i*-to-*j* = *j*-to-*i*). For a toy
+set of 4 designs it might look like:
+
+```
+          A     B     C     D
+   A    0.00  0.05  0.42  0.40
+   B    0.05  0.00  0.44  0.39
+   C    0.42  0.44  0.00  0.11
+   D    0.40  0.39  0.11  0.00
+```
+
+Here A and B are near-duplicates (0.05 apart), C and D are another close pair, and the two pairs sit
+far from each other. Do this for all 5,196 designs and you get a 5,196 × 5,196 table (~14 million
+numbers). That table *is* the input to everything else.
+
+**Reading the map: it's like rebuilding a map from a mileage chart.** Picture being handed a table of
+driving distances between US cities but no actual map. You could still lay the cities out on paper so
+the gaps match the mileages — Boston next to New York, both far from LA. That's exactly what the
+design-space plots do with our distance table: find a 2-D arrangement where **near = similar**. The
+method is **classical MDS** (also called **Principal Coordinates Analysis, PCoA**).
+
+It is **not PCA**, even though people often assume so. PCA needs a list of measured *features* for each
+item (length, charge, …) and finds the directions of biggest spread in those features. We have no
+feature list — only the pairwise distances — so PCA doesn't apply; MDS is the tool that works straight
+from a distance table. (Fun fact: on ordinary straight-line distances the two give the identical
+picture, so you can think of MDS as "PCA rebuilt from a distance chart.")
+
+Under the hood it's a single **diagonalization** — the standard operation that pulls out a table's few
+"natural directions." For the US-mileage chart those directions come out as roughly **east–west** and
+**north–south**: the two axes that explain most of the spread. Each direction also gets a number (its
+*eigenvalue*) telling you how much of the spread it accounts for. Our plot axes ("MDS axis 1 / 2") are
+just the two biggest such directions of the design distance table — they have no built-in physical
+meaning like "number of helices."
+
+For the curious, the actual recipe: square the distances, re-express them relative to the group's
+center (*double-centering*), then diagonalize that matrix `B`:
+
+$$B = -\tfrac{1}{2}\,J\,D^{2}\,J, \qquad J = I - \tfrac{1}{n}\mathbf{1}\mathbf{1}^{\top}, \qquad B = V\,\Lambda\,V^{\top}$$
+
+$D$ is the distance table, $D^2$ is it squared entry-by-entry, and the "coordinates" are the top
+eigenvectors $V$ scaled by the square roots of their eigenvalues $\Lambda$.
+
+*Worked example — 3 designs whose distances happen to form a 3-4-5 right triangle:*
+
+```
+D =           D^2 =          B = -1/2 · J · D^2 · J =
+[0 4 3]       [ 0 16  9]     [ 2.778  -2.556  -0.222]
+[4 0 5]       [16  0 25]     [-2.556   8.111  -5.556]
+[3 5 0]       [ 9 25  0]     [-0.222  -5.556   5.778]
+
+diagonalize B  ->  eigenvalues = [12.96,  3.70,  0.00]   (how much each axis explains)
+                   coords (axis1, axis2):
+                     design 1: ( 0.66,  1.53)
+                     design 2: (-2.81, -0.46)
+                     design 3: ( 2.15, -1.07)
+```
+
+Measure the distances between those three recovered points and you get back **exactly** 4, 3, and 5 —
+the layout was rebuilt from the distances alone. The third eigenvalue is 0 because three points only
+ever need 2-D to draw. The real 5,196-design table needs *many* dimensions, so its eigenvalues trail
+off but never reach 0 — squashing it into 2-D is **lossy**, so read the maps qualitatively. Bottom
+line for interpreting them: only **proximity** means anything (near = similar); the axis **sign and
+orientation are arbitrary** (don't compare the TM and sequence maps axis-to-axis); and the axes carry
+no physical units.
+
 ### 5. Do structure and sequence agree on what's redundant?
 
 ![ARI heatmap](figures/ari_heatmap.png)
