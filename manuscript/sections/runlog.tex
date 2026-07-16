@@ -235,6 +235,31 @@ comparable across pairs (TM's length normalization adds little here). The handof
 for TM/RMSD/MMseqs, and the Gemini data paths. Redundancy characterization now settled; still no
 synthesis set chosen (a later, explicit decision).
 
+\subsection*{2026-07-16 (cont.) --- Hotspot-contact screen: does each binder engage the conserved epitope?}
+Built and ran a screen, separate from the ipTM breadth screen, asking a mechanistic question: in each
+AF3 fold, does the minibinder (chain~B) actually touch the conserved 651--670 EPCR epitope on the
+variant (chain~A)? \textbf{Prerequisite (\texttt{build\_hotspot\_map.py}):} the epitope has no fixed
+index (chain~A is a different variant per fold, renumbered from 1), so we align the 8VDL reference to
+each of the 42 variants and transfer the 651--670 window into each variant's own numbering, flagging
+per-position conservation (\texttt{inputs/hotspot\_map.csv}). The window maps in all 42 (shared CIDR
+fold) but conservation ranges from 20/20 (the CIDR$\alpha$1.4 target class) to 3/20 (a CIDR$\alpha$3
+outgroup); the core F655/F656/E666 motif is 3/3 in most CIDR$\alpha$1 variants, 0/3 in several.
+\textbf{Screen (\texttt{hotspot\_contact\_screen.py}, \texttt{hpc/hotspot\_screen.sbatch}):} one pass
+over the 222{,}013 folds (12~min, 16 cores), per fold the min heavy-atom distance from the binder to
+each epitope residue (contact $\le4.5$\,\AA), storing per-position distances so the threshold can be
+changed post-hoc. \textbf{Per-fold:} 55.4\% contact the epitope, 33.8\% a core hotspot, 30.5\% a
+\emph{conserved} core hotspot, 3.5\% all three cores at once. \textbf{Per-binder breadth
+(\texttt{summarize\_hotspot.py}):} across the $\sim$42 variants each of 5{,}291 binders was folded
+against --- $v_{\mathrm{epi}}$ median 24, $v_{\mathrm{core}}$ median 14, $v_{\mathrm{cons\_core}}$
+median 13; \textbf{3{,}770 binders engage a conserved core hotspot in $\ge$10 variants}, but engaging
+\emph{all three} cores broadly is rare (211 designs in $\ge$5 variants, 6 in $\ge$10). Top design
+\texttt{767672d6...} engages a conserved core hotspot in 31/42 variants. Ranked broad-first by
+$(v_{\mathrm{cons\_core}}, v_{\mathrm{core}}, v_{\mathrm{epi}})$ in
+\texttt{08\_hotspot/hotspot\_ranking.csv}. \textbf{Caveat:} AF3-predicted \emph{contacts}, not
+affinities --- a mechanistic breadth prior, sharper/more interpretable than global ipTM, not a binding
+measurement. \textbf{Next:} cross-check against the ipTM breadth (are high-ipTM ``broad'' binders
+gripping the conserved site or a variable face?); fold into the intern doc.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...
