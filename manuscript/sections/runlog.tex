@@ -220,6 +220,21 @@ the intern at \texttt{docs/clustering\_characterization/} (figures $+$ the Gemin
 load-in-python snippet). \textbf{Decision:} no synthesis set chosen yet --- this is characterization
 only; the dedup metric/threshold is a later, explicit choice.
 
+\subsection*{2026-07-16 --- RMSD recalibrated to 0.5\,\AA; corrected consensus redundancy}
+Re-clustered the structural RMSD view at \textbf{0.5\,\AA} (near-identical backbone) instead of the
+too-loose 2\,\AA. RMSD now behaves: $\sim$3\% redundant ($5{,}020$ clusters, largest 25), matching
+the sequence view, and its four methods now agree with each other (the RMSD block of the
+adjusted-Rand heatmap went from incoherent to bright, with modest TM--RMSD agreement). Crucially the
+\textbf{structure-vs-sequence disagreement persists} (ARI $\approx0$) with RMSD fixed, so it is a real
+finding, not an artifact. \textbf{Corrected redundancy:} $\sim$3\% by sequence ($\ge$90\% id), $\sim$3\%
+by backbone (RMSD $\le0.5$\,\AA), $\sim$16\% by fold (TM $\ge0.90$); the cross-view \textbf{consensus is
+167/5{,}196 redundant (3.2\%), i.e.\ 5{,}029 distinct designs} --- the earlier 859 was inflated by the
+broken RMSD-2\,\AA{} clustering feeding the consensus. Note all designs are 103~aa, so RMSD is directly
+comparable across pairs (TM's length normalization adds little here). The handoff doc
+(\texttt{docs/clustering\_characterization/}) was refreshed with the corrected figures, the equations
+for TM/RMSD/MMseqs, and the Gemini data paths. Redundancy characterization now settled; still no
+synthesis set chosen (a later, explicit decision).
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...
