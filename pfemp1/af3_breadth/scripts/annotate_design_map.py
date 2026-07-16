@@ -1,26 +1,33 @@
 #!/usr/bin/env python3
 """
-annotate_rmsd_map.py -- box + label the clusters on the RMSD design-space map, and pull out the
-structures they correspond to (plus one genuinely distant design for contrast).
+annotate_design_map.py -- box + label the clusters on a design-space map, and pull out the structures
+they correspond to (plus one genuinely distant design for contrast).
 
-Produces a figure where each of the top-N RMSD clusters is boxed and labelled (C1, C2, ...), so the
-map can be shown next to renders of those cluster centers -- "here is a knot on the map, and here is
-what that knot's design actually looks like". Also picks one **outlier**: the design with the largest
-mean RMSD to all the cluster centers (chosen from the REAL distance matrix, not the lossy 2-D
-projection), marked on the map as a contrast structure.
+Works on any of the three views (--view structural_tm | structural_rmsd | sequence), so the same
+treatment can be compared across them: do the TM "same-fold" clusters look different from the RMSD
+"near-identical-backbone" ones? do sequence-clustered designs even share a fold?
+
+Produces a figure where each of the top-N clusters is boxed and labelled (C1, C2, ...), so the map can
+be shown next to renders of those cluster centers -- "here is a knot on the map, and here is what that
+knot's design actually looks like". Also picks one **outlier**: the design with the largest mean
+distance to all the cluster centers, chosen from the REAL distance matrix rather than the lossy 2-D
+projection (the top-2 MDS axes carry only ~24% of the structure, so "looks far away on the map" is not
+evidence of anything).
 
 Outputs into <out_dir>:
-    embedding_rmsd_annotated.png   the map with labelled boxes + the outlier marked
+    embedding_<view>_annotated.png       the map with labelled boxes + the outlier marked
     structures/<label>_<binder_id>.pdb   medoid of each boxed cluster + the outlier
-    structures/labels.csv          label,binder_id,cluster_size,role,mds_x,mds_y
+    structures/labels.csv                label,binder_id,cluster_size,role,mds_x,mds_y
 
-Then render structures/*.pdb locally (see scripts/render_cluster_centers.sh) and montage them in
+Then render structures/*.pdb locally with scripts/render_labeled_structures.sh and montage them in
 label order next to the map.
 
 Usage
 -----
-    python3 scripts/annotate_rmsd_map.py --cluster_dir 07_cluster \\
-        --out_dir 07_cluster/characterization/rmsd_annotated --top_clusters 5
+    for v in structural_tm structural_rmsd sequence; do
+        python3 scripts/annotate_design_map.py --cluster_dir 07_cluster --view $v \\
+            --out_dir 07_cluster/characterization/${v}_annotated --top_clusters 5
+    done
 """
 
 from __future__ import annotations
@@ -46,31 +53,48 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger(__name__)
 
 
+# per-view labelling: how to name the metric, its units, and what its cutoff means
+# "unit" renders in matplotlib (mathtext); "unit_plain" is for log lines.
+VIEW_META = {
+    "structural_tm":   {"name": "Structure (US-align TM)", "unit": "1 - TM", "unit_plain": "1 - TM",
+                        "crit": "TM $\\geq$ 0.90 — same fold"},
+    "structural_rmsd": {"name": "Structure (RMSD)", "unit": "$\\AA$", "unit_plain": "Angstrom",
+                        "crit": "RMSD $\\leq$ 0.5 $\\AA$ — near-identical backbone"},
+    "sequence":        {"name": "Sequence (MMseqs identity)", "unit": "1 - identity",
+                        "unit_plain": "1 - identity", "crit": "identity $\\geq$ 90%"},
+}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cluster_dir", required=True, type=Path)
     ap.add_argument("--out_dir", required=True, type=Path)
+    ap.add_argument("--view", default="structural_rmsd", choices=sorted(VIEW_META),
+                    help="which distance view to map/box (default structural_rmsd)")
     ap.add_argument("--method", default="gromos", help="which clustering to box (default gromos)")
     ap.add_argument("--top_clusters", type=int, default=5)
     args = ap.parse_args()
 
+    meta = VIEW_META[args.view]
     cd = args.cluster_dir
     ids = [ln.strip() for ln in open(cd / "dist_ids.txt") if ln.strip()]
     idx = {b: i for i, b in enumerate(ids)}
-    D = np.asarray(np.load(cd / "dist_structural_rmsd.npy"), dtype=np.float64)
+    D = np.asarray(np.load(cd / f"dist_{args.view}.npy"), dtype=np.float64)
     D = np.maximum(D, D.T); np.fill_diagonal(D, 0.0)
 
-    memb = read_membership(cd / f"clustering_structural_rmsd" / args.method / "membership.csv")
+    memb = read_membership(cd / f"clustering_{args.view}" / args.method / "membership.csv")
     labels = np.array([memb.get(b, -1) for b in ids])
 
     # medoid of each cluster, from centers.csv (written by cluster_redundancy.py)
     centers = {}
-    with open(cd / "clustering_structural_rmsd" / args.method / "centers.csv", newline="") as fh:
+    with open(cd / f"clustering_{args.view}" / args.method / "centers.csv", newline="") as fh:
         for r in csv.DictReader(fh):
             centers[int(r["cluster_id"])] = (r["medoid_id"], int(r["cluster_size"]))
 
     top = [c for c, (_m, s) in sorted(centers.items(), key=lambda kv: -kv[1][1]) if s > 1][:args.top_clusters]
-    log.info("boxing top %d RMSD clusters (sizes %s)", len(top), [centers[c][1] for c in top])
+    if not top:
+        raise SystemExit(f"no multi-member clusters in {args.view}/{args.method} -- nothing to box")
+    log.info("boxing top %d %s clusters (sizes %s)", len(top), args.view, [centers[c][1] for c in top])
 
     log.info("computing MDS coords (n=%d) ...", len(ids))
     xy, frac = classical_mds(D, 2, return_frac=True)
@@ -83,8 +107,8 @@ def main():
     in_a_box = np.isin(labels, top)
     mean_to_meds_masked = np.where(in_a_box, -np.inf, mean_to_meds)
     out_i = int(mean_to_meds_masked.argmax())
-    log.info("outlier: %s  (mean RMSD to the %d cluster centers = %.2f A)",
-             ids[out_i], len(top), mean_to_meds[out_i])
+    log.info("outlier: %s  (mean distance to the %d cluster centers = %.3f %s)",
+             ids[out_i], len(top), mean_to_meds[out_i], meta["unit_plain"])
 
     # --- figure: (A) full map for context, (B) zoom on the cluster corner --------------------
     # The clusters sit in a small region of the projection, so boxes collide on the full map;
@@ -127,7 +151,7 @@ def main():
 
     # outlier: only on the full map (it is far outside the zoom)
     axA.scatter(xy[out_i, 0], xy[out_i, 1], s=200, marker="*", color="black", zorder=6)
-    axA.annotate(f"OUT\n(mean {mean_to_meds[out_i]:.1f} $\\AA$ from every center)",
+    axA.annotate(f"OUT\n(mean {mean_to_meds[out_i]:.2f} {meta['unit']} from every center)",
                  (xy[out_i, 0], xy[out_i, 1]), ha="center", va="top",
                  fontsize=9.5, fontweight="bold", xytext=(0, -14), textcoords="offset points", zorder=6)
     rows.append({"label": "OUT", "binder_id": ids[out_i], "cluster_size": 1, "role": "outlier",
@@ -138,19 +162,19 @@ def main():
                             lw=1.2, ls="--", zorder=5))
     axA.annotate("B", (zx1, zy1), ha="left", va="bottom", fontsize=13, fontweight="bold", color="0.35")
 
-    axA.set_title("A.  Whole RMSD design space (top-2 axes carry %.0f%% of the distance structure)\n"
-                  "(the boxed groups sit in one small region; OUT is far away)" % (100 * frac),
-                  fontsize=11)
+    axA.set_title("A.  %s — whole design space\n"
+                  "(top-2 axes carry %.0f%% of the distance structure; OUT is the most distant design)"
+                  % (meta["name"], 100 * frac), fontsize=11)
     axB.set_xlim(zx0, zx1); axB.set_ylim(zy0, zy1)
-    axB.set_title("B.  Zoom: near-identical-backbone clusters C1-C%d ($\\leq$0.5 $\\AA$)\n"
+    axB.set_title("B.  Zoom: clusters C1-C%d  (%s)\n"
                   "(boxes overlap from the 2-D projection, not because the groups merge)"
-                  % len(top), fontsize=11)
+                  % (len(top), meta["crit"]), fontsize=11)
     for ax in (axA, axB):
         ax.set_xlabel("MDS axis 1"); ax.set_ylabel("MDS axis 2")
     axA.legend(fontsize=8, loc="best")
     fig.tight_layout()
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    fig.savefig(args.out_dir / "embedding_rmsd_annotated.png", dpi=150)
+    fig.savefig(args.out_dir / f"embedding_{args.view}_annotated.png", dpi=150)
     plt.close(fig)
 
     # --- export the structures ----------------------------------------------------------------
@@ -166,7 +190,7 @@ def main():
         w.writeheader(); w.writerows(rows)
 
     log.info("wrote %s and %d structures -> %s",
-             args.out_dir / "embedding_rmsd_annotated.png", len(rows), sdir)
+             args.out_dir / f"embedding_{args.view}_annotated.png", len(rows), sdir)
 
 
 if __name__ == "__main__":

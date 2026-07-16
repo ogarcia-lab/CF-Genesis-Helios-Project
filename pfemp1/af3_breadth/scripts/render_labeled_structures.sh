@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Render the labelled structures exported by annotate_rmsd_map.py into a montage that lines up with
+# Render the labelled structures exported by annotate_design_map.py into a montage that lines up with
 # the boxed clusters on the map: C1..CN (cluster centers) + OUT (the distant design).
 #
 # Local step -- needs VMD + Tachyon (the vmd-molecular-render recipe) + ImageMagick. Input is the
-# <out_dir> of annotate_rmsd_map.py, which contains structures/labels.csv and structures/<label>_<id>.pdb.
+# <out_dir> of annotate_design_map.py, which contains structures/labels.csv and structures/<label>_<id>.pdb.
 #
 # Usage:
 #   scripts/render_labeled_structures.sh 07_cluster/characterization/rmsd_annotated [out.png]
 set -euo pipefail
 
-DIR="${1:?usage: render_labeled_structures.sh <annotate_rmsd_map out_dir> [out.png]}"
-OUT_PNG="${2:-${DIR}/rmsd_cluster_structures.png}"
+DIR="${1:?usage: render_labeled_structures.sh <annotate_design_map out_dir> [out.png]}"
+OUT_PNG="${2:-${DIR}/cluster_structures.png}"
 
 VMD="${VMD:-/Applications/VMD.app/Contents/vmd2/lib/vmd_MACOSXARM64}"
 TACHYON="${TACHYON:-/Applications/VMD.app/Contents/vmd2/lib/tachyon_MACOSXARM64}"
@@ -20,7 +20,7 @@ FONT="${FONT:-/System/Library/Fonts/Supplemental/Arial.ttf}"
 TILE="${TILE:-3x2}"
 
 labels_csv="${DIR}/structures/labels.csv"
-[[ -f "$labels_csv" ]] || { echo "no ${labels_csv} (run annotate_rmsd_map.py first)"; exit 1; }
+[[ -f "$labels_csv" ]] || { echo "no ${labels_csv} (run annotate_design_map.py first)"; exit 1; }
 
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 labs=(); bids=(); szs=(); roles=()
