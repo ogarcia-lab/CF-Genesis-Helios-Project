@@ -158,14 +158,17 @@ around 5–25. **A sea of singletons + a few small groups = a diverse library wi
 
 ### 4. A map of the design space
 
-| Structure (TM) | Sequence (identity) |
-|:--:|:--:|
-| ![tm map](figures/embedding_tm.png) | ![seq map](figures/embedding_sequence.png) |
+| Fold — TM ≥ 0.90 | Backbone — RMSD ≤ 0.5 Å | Sequence — identity |
+|:--:|:--:|:--:|
+| ![tm map](figures/embedding_tm.png) | ![rmsd map](figures/embedding_rmsd.png) | ![seq map](figures/embedding_sequence.png) |
 
 Each dot is one design, placed so that similar designs are near each other (classical MDS — think of it
 as flattening the 14-million-pairs distance table down to a 2-D picture). Gray = singleton/other; colors
-= the largest clusters. The story is the same in both: a **big diffuse cloud** (thousands of distinct
-designs spread across the space) with a **few tight knots** (the redundant groups). The set is broad.
+= the largest clusters. The story is the same across all three views: a **big diffuse cloud** (thousands
+of distinct designs spread across the space) with a **few tight knots** (the redundant groups). The set
+is broad. Note the knots shrink as the criterion gets stricter — the TM "same-fold" map has the biggest
+groups (largest 107), while the RMSD "near-identical-backbone" (0.5 Å) and sequence maps have only small
+tight clusters (largest ~22 and ~5). Same set, three lenses.
 
 #### Where the map comes from (and what the axes mean)
 
