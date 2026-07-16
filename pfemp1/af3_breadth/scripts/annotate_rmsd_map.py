@@ -84,39 +84,67 @@ def main():
     log.info("outlier: %s  (mean RMSD to the %d cluster centers = %.2f A)",
              ids[out_i], len(top), mean_to_meds[out_i])
 
-    # --- figure ------------------------------------------------------------------------------
-    fig, ax = plt.subplots(figsize=(7.4, 7.0))
-    ax.scatter(xy[:, 0], xy[:, 1], s=6, c="#D5D5D5", alpha=0.6, linewidths=0, label="other designs")
+    # --- figure: (A) full map for context, (B) zoom on the cluster corner --------------------
+    # The clusters sit in a small region of the projection, so boxes collide on the full map;
+    # panel B zooms that region. NB overlap is partly the 2-D projection's fault -- these groups
+    # ARE distinct in true RMSD, but MDS squashes them together.
     cmap = plt.get_cmap("tab10")
     rows = []
+    cluster_pts = np.vstack([xy[labels == c] for c in top])
+    # np.ptp(a), not a.ptp(): the ndarray method was removed in NumPy 2.0 (the cluster env has 2.x)
+    zpad = 0.12 * max(np.ptp(cluster_pts[:, 0]), np.ptp(cluster_pts[:, 1]))
+    zx0, zx1 = cluster_pts[:, 0].min() - zpad, cluster_pts[:, 0].max() + zpad
+    zy0, zy1 = cluster_pts[:, 1].min() - zpad, cluster_pts[:, 1].max() + zpad
+
+    fig, (axA, axB) = plt.subplots(1, 2, figsize=(13.6, 6.6))
+    for ax in (axA, axB):
+        ax.scatter(xy[:, 0], xy[:, 1], s=6, c="#D5D5D5", alpha=0.6, linewidths=0,
+                   label="other designs" if ax is axA else None)
+
+    box_pad = 0.02 * max(np.ptp(xy[:, 0]), np.ptp(xy[:, 1]))
     for k, c in enumerate(top):
-        m = labels == c
-        pts = xy[m]
+        pts = xy[labels == c]
         col = cmap(k % 10)
-        ax.scatter(pts[:, 0], pts[:, 1], s=26, color=col, edgecolors="k", linewidths=0.3, zorder=3)
-        # np.ptp(a), not a.ptp(): the ndarray method was removed in NumPy 2.0 (the cluster env has 2.x)
-        pad = 0.06 * max(np.ptp(xy[:, 0]), np.ptp(xy[:, 1]))
-        x0, y0 = pts[:, 0].min() - pad, pts[:, 1].min() - pad
-        w, h = np.ptp(pts[:, 0]) + 2 * pad, np.ptp(pts[:, 1]) + 2 * pad
-        ax.add_patch(Rectangle((x0, y0), w, h, fill=False, ec=col, lw=2, zorder=4))
-        ax.annotate(f"C{k+1}  (n={centers[c][1]})", (x0 + w / 2, y0 + h), ha="center", va="bottom",
-                    fontsize=11, fontweight="bold", color=col, zorder=5)
+        for ax in (axA, axB):
+            ax.scatter(pts[:, 0], pts[:, 1], s=30, color=col, edgecolors="k", linewidths=0.3, zorder=3)
+        x0, y0 = pts[:, 0].min() - box_pad, pts[:, 1].min() - box_pad
+        w, h = np.ptp(pts[:, 0]) + 2 * box_pad, np.ptp(pts[:, 1]) + 2 * box_pad
+        for ax in (axA, axB):
+            ax.add_patch(Rectangle((x0, y0), w, h, fill=False, ec=col, lw=1.8, zorder=4))
+        # stagger labels (alternate above/below) so they don't collide in the crowded corner
+        above = (k % 2 == 0)
+        axB.annotate(f"C{k+1} (n={centers[c][1]})",
+                     (x0 + w / 2, y0 + h if above else y0), ha="center",
+                     va="bottom" if above else "top",
+                     xytext=(0, 5 if above else -5), textcoords="offset points",
+                     fontsize=11, fontweight="bold", color=col, zorder=5)
         mi = idx[centers[c][0]]
         rows.append({"label": f"C{k+1}", "binder_id": centers[c][0], "cluster_size": centers[c][1],
                      "role": "cluster_medoid", "mds_x": round(float(xy[mi, 0]), 4),
                      "mds_y": round(float(xy[mi, 1]), 4)})
-    # outlier marker
-    ax.scatter(xy[out_i, 0], xy[out_i, 1], s=170, marker="*", color="black", zorder=6)
-    ax.annotate("OUT\n(far from all)", (xy[out_i, 0], xy[out_i, 1]), ha="center", va="top",
-                fontsize=10, fontweight="bold", xytext=(0, -12), textcoords="offset points", zorder=6)
+
+    # outlier: only on the full map (it is far outside the zoom)
+    axA.scatter(xy[out_i, 0], xy[out_i, 1], s=200, marker="*", color="black", zorder=6)
+    axA.annotate(f"OUT\n(mean {mean_to_meds[out_i]:.1f} $\\AA$ from every center)",
+                 (xy[out_i, 0], xy[out_i, 1]), ha="center", va="top",
+                 fontsize=9.5, fontweight="bold", xytext=(0, -14), textcoords="offset points", zorder=6)
     rows.append({"label": "OUT", "binder_id": ids[out_i], "cluster_size": 1, "role": "outlier",
                  "mds_x": round(float(xy[out_i, 0]), 4), "mds_y": round(float(xy[out_i, 1]), 4)})
 
-    ax.set_title("RMSD design space: the boxed clusters (C1-C%d) and one distant design (OUT)\n"
-                 "classical MDS of the RMSD matrix; boxes = near-identical-backbone groups (<=0.5 A)"
-                 % len(top), fontsize=11)
-    ax.set_xlabel("MDS axis 1"); ax.set_ylabel("MDS axis 2")
-    ax.legend(fontsize=8, loc="best")
+    # mark the zoom region on panel A
+    axA.add_patch(Rectangle((zx0, zy0), zx1 - zx0, zy1 - zy0, fill=False, ec="0.35",
+                            lw=1.2, ls="--", zorder=5))
+    axA.annotate("B", (zx1, zy1), ha="left", va="bottom", fontsize=13, fontweight="bold", color="0.35")
+
+    axA.set_title("A.  Whole RMSD design space\n(the boxed groups sit in one small region; OUT is far away)",
+                  fontsize=11)
+    axB.set_xlim(zx0, zx1); axB.set_ylim(zy0, zy1)
+    axB.set_title("B.  Zoom: the near-identical-backbone clusters ($\\leq$0.5 $\\AA$)\n"
+                  "C1-C%d — boxes overlap because 2-D MDS squashes them, not because they merge"
+                  % len(top), fontsize=11)
+    for ax in (axA, axB):
+        ax.set_xlabel("MDS axis 1"); ax.set_ylabel("MDS axis 2")
+    axA.legend(fontsize=8, loc="best")
     fig.tight_layout()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out_dir / "embedding_rmsd_annotated.png", dpi=150)
