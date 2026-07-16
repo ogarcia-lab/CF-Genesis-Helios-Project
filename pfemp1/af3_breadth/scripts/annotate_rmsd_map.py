@@ -73,7 +73,9 @@ def main():
     log.info("boxing top %d RMSD clusters (sizes %s)", len(top), [centers[c][1] for c in top])
 
     log.info("computing MDS coords (n=%d) ...", len(ids))
-    xy = classical_mds(D, 2)
+    xy, frac = classical_mds(D, 2, return_frac=True)
+    log.info("top-2 MDS axes carry %.1f%% of the distance structure "
+             "(this is why we cluster on the RAW matrix, not on these coords)", 100 * frac)
 
     # --- outlier: max MEAN TRUE RMSD to the cluster medoids (not an MDS-space pick) -----------
     med_idx = [idx[centers[c][0]] for c in top]
@@ -136,7 +138,8 @@ def main():
                             lw=1.2, ls="--", zorder=5))
     axA.annotate("B", (zx1, zy1), ha="left", va="bottom", fontsize=13, fontweight="bold", color="0.35")
 
-    axA.set_title("A.  Whole RMSD design space\n(the boxed groups sit in one small region; OUT is far away)",
+    axA.set_title("A.  Whole RMSD design space (top-2 axes carry %.0f%% of the distance structure)\n"
+                  "(the boxed groups sit in one small region; OUT is far away)" % (100 * frac),
                   fontsize=11)
     axB.set_xlim(zx0, zx1); axB.set_ylim(zy0, zy1)
     axB.set_title("B.  Zoom: near-identical-backbone clusters C1-C%d ($\\leq$0.5 $\\AA$)\n"

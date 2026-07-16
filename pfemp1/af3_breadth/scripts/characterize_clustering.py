@@ -165,49 +165,40 @@ def fig_cluster_sizes(cluster_dir, out_png):
 
 
 # ---------------------------------------------------------------- figure 4: MDS embedding ------
-def classical_mds(d: np.ndarray, k: int = 2, return_spectrum: bool = False):
-    """Classical MDS / PCoA. Returns the top-k coordinates (and, optionally, the full eigenvalue
-    spectrum, which says how much of the distance structure a k-D map can possibly capture)."""
+def classical_mds(d: np.ndarray, k: int = 2, return_frac: bool = False):
+    """Classical MDS (PCoA). Returns coords (n,k), or (coords, frac_explained) if return_frac.
+
+    frac_explained = (sum of the top-k eigenvalues) / trace(B), i.e. how much of the distance
+    structure the k retained axes actually carry. This is the number that says whether the map can
+    be trusted: if it is small, the 2-D picture is a thin slice and you must NOT cluster in it (the
+    projection fuses points that are far apart in the true metric). trace(B) = sum of ALL eigenvalues,
+    so it is free -- no second eigendecomposition. Caveat: non-Euclidean distances give some negative
+    eigenvalues, which makes this an approximation (the trace under-counts the positive mass).
+    """
+    from scipy.linalg import eigh
     n = d.shape[0]
     d2 = d ** 2
     J = np.eye(n) - np.ones((n, n)) / n
     B = -0.5 * J @ d2 @ J
-    vals, vecs = np.linalg.eigh(B)              # all eigenvalues, ascending
-    order = vals.argsort()[::-1]
-    vals, vecs = vals[order], vecs[:, order]
-    coords = vecs[:, :k] * np.sqrt(np.clip(vals[:k], 0, None))
-    return (coords, vals) if return_spectrum else coords
+    vals, vecs = eigh(B, subset_by_index=[n - k, n - 1])
+    vals = np.clip(vals[::-1], 0, None)
+    vecs = vecs[:, ::-1]
+    coords = vecs * np.sqrt(vals)
+    if not return_frac:
+        return coords
+    tr = float(np.trace(B))
+    frac = float(vals.sum() / tr) if tr > 0 else float("nan")
+    return coords, frac
 
 
-def mds_spectrum_stats(vals: np.ndarray) -> dict:
-    """How faithful is a 2-D MDS map? Reported against the POSITIVE eigenvalue mass.
-
-    Clustering in the embedded space is only defensible if the top axes dominate (i.e. the data is
-    genuinely low-dimensional). `neg_frac` is the eigenvalue mass that came out NEGATIVE -- classical
-    MDS on a non-Euclidean distance (RMSD, 1-TM, 1-identity all qualify) produces those, and a large
-    value means the distances cannot be embedded in Euclidean space at all.
-    """
-    pos = vals[vals > 0]
-    tot = pos.sum()
-    cum = np.cumsum(pos) / tot
-    return {"var_top2_pct": round(100 * float(vals[:2].sum() / tot), 1),
-            "var_top10_pct": round(100 * float(pos[:10].sum() / tot), 1),
-            "n_axes_for_90pct": int(np.searchsorted(cum, 0.90) + 1),
-            "neg_eigen_mass_pct": round(100 * float(-vals[vals < 0].sum() / tot), 1)}
-
-
-def fig_embedding(mats, cluster_dir, ids, tag, title, out_png, top_k=8, spectra=None):
+def fig_embedding(mats, cluster_dir, ids, tag, title, out_png, top_k=8):
     d = mats.get(tag)
     if d is None:
         return
     log.info("  MDS embedding for %s (n=%d) ...", tag, len(ids))
-    xy, vals = classical_mds(d, 2, return_spectrum=True)
-    sp = mds_spectrum_stats(vals)
-    log.info("    top-2 axes explain %.1f%% of the distance structure "
-             "(%d axes needed for 90%%; %.1f%% negative/non-Euclidean mass)",
-             sp["var_top2_pct"], sp["n_axes_for_90pct"], sp["neg_eigen_mass_pct"])
-    if spectra is not None:
-        spectra[tag] = sp
+    xy, frac = classical_mds(d, 2, return_frac=True)
+    log.info("    top-2 axes carry %.1f%% of the distance structure "
+             "(low => the map is a thin slice; do NOT cluster in it)", 100 * frac)
     memb = read_membership(cluster_dir / f"clustering_{tag}" / "gromos" / "membership.csv")
     labels = np.array([memb.get(i, -1) for i in ids])
     uniq, counts = np.unique(labels, return_counts=True)
@@ -220,10 +211,8 @@ def fig_embedding(mats, cluster_dir, ids, tag, title, out_png, top_k=8, spectra=
         m = labels == c
         ax.scatter(xy[m, 0], xy[m, 1], s=22, color=cmap(i % 10),
                    label=f"cluster ({m.sum()})", edgecolors="k", linewidths=0.3)
-    ax.set_title(f"Design-space map: {title}\n"
-                 f"(classical MDS; {len(big)} largest clusters coloured)\n"
-                 f"top-2 axes explain only {sp['var_top2_pct']}% of the distance structure "
-                 f"— read proximity qualitatively", fontsize=10)
+    ax.set_title(f"Design-space map: {title}\n(classical MDS; {len(big)} largest clusters coloured; "
+                 f"top-2 axes carry {100*frac:.0f}% of the distance structure)")
     ax.set_xlabel("MDS axis 1"); ax.set_ylabel("MDS axis 2")
     ax.legend(fontsize=7, markerscale=1.2, loc="best")
     fig.tight_layout()
@@ -331,19 +320,17 @@ def main():
     log.info("figure 2: threshold sweep"); fig_threshold_sweep(mats, figs / "threshold_sweep.png", len(ids))
     log.info("figure 3: cluster sizes"); fig_cluster_sizes(args.cluster_dir, figs / "cluster_sizes.png")
     log.info("figure 4: MDS embeddings")
-    spectra = {}
     fig_embedding(mats, args.cluster_dir, ids, "structural_tm", "Structure (US-align TM)",
-                  figs / "embedding_tm.png", spectra=spectra)
+                  figs / "embedding_tm.png")
     fig_embedding(mats, args.cluster_dir, ids, "structural_rmsd", "Structure (RMSD, 0.5 A)",
-                  figs / "embedding_rmsd.png", spectra=spectra)
+                  figs / "embedding_rmsd.png")
     fig_embedding(mats, args.cluster_dir, ids, "sequence", "Sequence (MMseqs identity)",
-                  figs / "embedding_sequence.png", spectra=spectra)
+                  figs / "embedding_sequence.png")
     log.info("figure 5: ARI heatmap"); fig_ari_heatmap(args.cluster_dir, figs / "ari_heatmap.png")
     picked = copy_centers(args.cluster_dir, args.out_dir, args.top_centers)
     stats["rendered_centers"] = [{"cluster_id": r["cluster_id"], "medoid_id": r["medoid_id"],
                                   "cluster_size": r["cluster_size"]} for r in picked]
 
-    stats["mds_spectrum"] = spectra   # how faithful each 2-D map is (see mds_spectrum_stats)
     (args.out_dir / "stats.json").write_text(json.dumps(stats, indent=2))
     log.info("wrote figures -> %s", figs)
     log.info("wrote stats  -> %s", args.out_dir / "stats.json")
