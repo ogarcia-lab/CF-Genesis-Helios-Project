@@ -305,6 +305,8 @@ def main():
     log.info("figure 4: MDS embeddings")
     fig_embedding(mats, args.cluster_dir, ids, "structural_tm", "Structure (US-align TM)",
                   figs / "embedding_tm.png")
+    fig_embedding(mats, args.cluster_dir, ids, "structural_rmsd", "Structure (RMSD, 0.5 A)",
+                  figs / "embedding_rmsd.png")
     fig_embedding(mats, args.cluster_dir, ids, "sequence", "Sequence (MMseqs identity)",
                   figs / "embedding_sequence.png")
     log.info("figure 5: ARI heatmap"); fig_ari_heatmap(args.cluster_dir, figs / "ari_heatmap.png")
