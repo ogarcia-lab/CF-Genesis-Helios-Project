@@ -94,9 +94,10 @@ def main():
         pts = xy[m]
         col = cmap(k % 10)
         ax.scatter(pts[:, 0], pts[:, 1], s=26, color=col, edgecolors="k", linewidths=0.3, zorder=3)
-        pad = 0.06 * max(xy[:, 0].ptp(), xy[:, 1].ptp())
+        # np.ptp(a), not a.ptp(): the ndarray method was removed in NumPy 2.0 (the cluster env has 2.x)
+        pad = 0.06 * max(np.ptp(xy[:, 0]), np.ptp(xy[:, 1]))
         x0, y0 = pts[:, 0].min() - pad, pts[:, 1].min() - pad
-        w, h = pts[:, 0].ptp() + 2 * pad, pts[:, 1].ptp() + 2 * pad
+        w, h = np.ptp(pts[:, 0]) + 2 * pad, np.ptp(pts[:, 1]) + 2 * pad
         ax.add_patch(Rectangle((x0, y0), w, h, fill=False, ec=col, lw=2, zorder=4))
         ax.annotate(f"C{k+1}  (n={centers[c][1]})", (x0 + w / 2, y0 + h), ha="center", va="bottom",
                     fontsize=11, fontweight="bold", color=col, zorder=5)
