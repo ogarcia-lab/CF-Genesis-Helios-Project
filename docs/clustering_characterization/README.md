@@ -234,12 +234,23 @@ diagonalize B  ->  eigenvalues = [12.96,  3.70,  0.00]   (how much each axis exp
 ```
 
 Measure the distances between those three recovered points and you get back **exactly** 4, 3, and 5 —
-the layout was rebuilt from the distances alone. The third eigenvalue is 0 because three points only
-ever need 2-D to draw. The real 5,196-design table needs *many* dimensions, so its eigenvalues trail
-off but never reach 0 — squashing it into 2-D is **lossy**, so read the maps qualitatively. Bottom
-line for interpreting them: only **proximity** means anything (near = similar); the axis **sign and
-orientation are arbitrary** (don't compare the TM and sequence maps axis-to-axis); and the axes carry
-no physical units.
+the layout was rebuilt from the distances alone. Notice the third eigenvalue is **0**: three points
+only ever need 2-D to draw, so here the top-2 axes carry **100%** of the structure and the map is
+perfect.
+
+**Our real data is nowhere near that, and the eigenvalues say so.** For the 5,196 designs, the
+**top-2 axes carry only ~24% of the distance structure** — about three-quarters of it lives in
+dimensions the picture cannot show. Two consequences, and they matter:
+
+1. **Read the maps qualitatively.** Only **proximity** means anything (near = similar); the axis
+   **sign and orientation are arbitrary** (don't compare the TM and sequence maps axis-to-axis); the
+   axes carry no physical units.
+2. **Never cluster on the map coordinates** — cluster on the distance table itself (which is what we
+   do). Clustering the 2-D coordinates would discard ~76% of the information and fuse designs that are
+   genuinely far apart. You can see this failure directly in §7: distinct clusters, whose members are
+   all within 0.5 Å in *true* RMSD, have **overlapping boxes** on the map. The projection merges what
+   the real metric separates. (The rule of thumb: embedding-then-clustering is only defensible when
+   the retained axes *dominate* the eigenvalue spectrum — 100% in the triangle example, 24% here.)
 
 ### 5. Do structure and sequence agree on what's redundant?
 
