@@ -1,0 +1,17 @@
+# Same policy as ../af3_breadth/.gitignore: the pipeline and the small canonical inputs are
+# tracked so the repo records exactly what was folded; run artifacts live on /tgen_labs.
+#
+# ONE deliberate difference. This run is 228 folds, not ~914k, so its metric tables are a few
+# hundred rows -- small enough to travel home and be read in the manuscript. 06_metrics/*.csv
+# is therefore TRACKED here, where in af3_breadth the whole directory is ignored.
+
+# AF3 run dir (JSONs, staged task inputs, CIFs) and slurm logs
+05_af3/
+logs/
+
+# extracted binder monomers (one PDB per design; regenerable from 05_af3/)
+07_binders/
+
+# ...but keep the small derived metric tables
+!06_metrics/
+!06_metrics/*.csv
