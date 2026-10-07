@@ -11,13 +11,35 @@ into Methods when it solidifies.
         both. Open: do we design specifically against these three residues as hotspots, include the
         secondary E581 site, and how do we score conservation across the \textit{var} repertoire /
         the 42-variant CIDR panel?
-  \item \textbf{Epitope numbering reconciliation.} Map the BindCraft example numbering
-        (chain~A \texttt{80/81/92}) to the 8VDL crystal numbering (chain~C \texttt{651--670})
-        explicitly, so residue selections are unambiguous across tools. \texttt{[verify]}
+  \item \textbf{Epitope numbering reconciliation. --- Resolved 2026-10-07.} All
+        three schemes are now pinned in Methods~\S\ref{sec:target}: 8VDL chain~C \texttt{651--670}
+        (hotspots \texttt{655/656/666}); BindCraft chain~A, offset $-574$ (\texttt{81/82/92}); and
+        the full-domain panel/Latent-X numbering, offset $-467$ (\texttt{184--203}, hotspots
+        \texttt{188/189/199}), confirmed against Latent-X's own recorded \texttt{lx\_hotspots}.
   \item \textbf{Breadth assay design.} The cross-reactivity panel is the 42 CIDR variants; the
         AF3 breadth screen (\texttt{pfemp1/af3\_breadth/}) ranks designs by the count of variants
         with ipTM $> 0.85$ (last round's metric). Open: re-confirm the $0.85$ threshold against this
-        round's score distribution, and what PepSeq readout defines a ``broad'' hit downstream.
+        round's score distribution. \textbf{Partly answered 2026-10-07:} the downstream PepSeq
+        readout for ``broad'' is now defined (v2, \S\ref{sec:pepseq}) --- called in CIDR$\alpha$1.4
+        \emph{and} positive in $\ge$3 of the other five, depletion-calibrated --- but it is an assay
+        definition, not a mechanistic one. See the next item.
+  \item \textbf{What ``broad'' is actually allowed to mean.} \textsc{New 2026-10-07.} The whole
+        premise is that breadth comes from targeting \emph{functionally constrained} residues, so a
+        broad hit ought to be gripping F655/F656/E666. But across the six assayed variants the core
+        is 3/3 conserved in only four of them, 1/3 in CIDR$\alpha$1.8a and \textbf{0/3} in
+        CIDR$\alpha$1.1 --- and 10 of the 38 call-outs were selected on CIDR$\alpha$1.1 signal. So
+        cross-reactivity here can be earned without the conserved core, and the two meanings come
+        apart. Open: does the 228-fold contact screen (\S\ref{sec:callouts38}) show the broad
+        designs engaging the core, the rest of the 651--670 window, or a different surface
+        entirely --- and if the latter, is the project's selection metric measuring the thing the
+        hypothesis is about? Also open: whether a 6-variant panel can distinguish these at all, or
+        whether this needs the 42-variant panel.
+  \item \textbf{The 18 are a candidate list, not binders.} \textsc{New 2026-10-07.} Carried from
+        \texttt{analysis\_v2}: one sample per variant (nothing separates a CIDR$\alpha$1.4 protein
+        effect from that sample's preparation), the 0.02 FDR is optimistic (held-out median 0.026),
+        and the breadth FDR is only \emph{bounded} ($<$0.18 by a Poisson limit on zero down-calls),
+        not measured. Open: what the confirmatory experiment is, and whether it needs replicate
+        samples per variant.
   \item \textbf{Representative sampling by clustering.} To avoid spending DP4 slots (and AF3
         compute) on near-duplicates, cluster and pick representatives rather than ranking raw.
         Open: cluster on the \emph{minibinder} side (sequence/structure of the 21{,}759 LX designs,

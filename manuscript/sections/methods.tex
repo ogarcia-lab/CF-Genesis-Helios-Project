@@ -11,6 +11,13 @@ antigen, chains~H/L = C7 antibody; \texttt{pfemp1/data/8VDL.pdb}). The conserved
 epitope is chain~C residues \textbf{651--670}, sequence \texttt{FDSFFFQVIYKFNEGEAKWN} (one
 contiguous island).
 
+\paragraph{8VDL is a reference, not a target sequence.} The deposit models only \textbf{76 of the
+252} CIDR$\alpha$1.4 residues in chain~C --- resolved 575--709 with gaps at 591--613, 628--647 and
+681--696 (counted from \texttt{pfemp1/data/8VDL.pdb}). The 651--670 epitope itself is fully
+resolved, which is why 8VDL anchors the \emph{numbering} and the structural picture; but anything
+that needs the whole antigen (every AF3 fold) takes its chain~A sequence from the variant panel
+instead, where the same domain is present at full length.
+
 \paragraph{Design provenance (existing BindCraft set).} The designs in
 \texttt{bindcraft\_8vdl\_example/} were generated with \textbf{BindCraft via Tamarind Bio's GUI},
 specifying the conserved hotspots as 8VDL chain~C residues \textbf{655, 656, 666} --- i.e.\ the
@@ -27,6 +34,16 @@ Hence:
   \item Scaffold pipeline (\texttt{pfemp1/run\_pfemp1\_scaffold/}): 8VDL chain \texttt{C}, epitope
         resids \texttt{651--670}; hotspots \texttt{655 656 666}.
   \item The same hotspots in BindCraft chain~\texttt{A} numbering are \texttt{81 82 92}.
+  \item \textbf{A third scheme, and the one the designs themselves use.} The AF3 screens and the
+        Latent-X generations index the \emph{full} CIDR domain from~1, as the variant panel
+        supplies it: in the panel record \texttt{cidra1-4-hb3var03-hb3} (252~aa, the HB3VAR03
+        CIDR$\alpha$1.4 antigen) the epitope is chain~\texttt{A} \textbf{184--203} and the
+        hotspots are \textbf{188 189 199}, giving \textbf{panel resid $=$ 8VDL chain~C resid
+        $-\,467$}. This is not our convention imposed after the fact --- it is Latent-X's own:
+        the design table records \texttt{lx\_target} $=$ \texttt{fold\_pfemp1\_epcr\_model\_0}
+        with \texttt{lx\_hotspots} $=$ \texttt{\{"A": ["188","189","199"]\}} for all 20{,}930
+        PfEMP1 designs, and positions 188/189/199 of the panel record are \texttt{F}, \texttt{F},
+        \texttt{E} --- i.e.\ F655/F656/E666 exactly.
 \end{itemize}
 The VMD scripts (\texttt{bindcraft\_8vdl\_example/view\_*.tcl}) previously highlighted chain~\texttt{A}
 resids \texttt{80 81 92} (= 8VDL \texttt{654 655 666}) --- off by one on the Phe pair relative to the
@@ -103,6 +120,70 @@ kept off the purged \texttt{/scratch} on durable lab storage
 the Slurm data mover (\texttt{hpc/move\_outputs.sbatch}). Because the tree is large
 ($\sim$hundreds of GB, millions of small files), analysis runs on Gemini against it in place and only
 the small derived CSVs are copied off (see \texttt{pfemp1/af3\_breadth/HANDLING\_OUTPUTS.md}).
+
+\subsection{PepSeq array assay and the v2 reanalysis}
+\label{sec:pepseq}
+The DP4 selection was synthesized onto a TGen \textbf{PepSeq} CIDR protein array and assayed
+against six CIDR variants (the \texttt{panel6} subset --- the variants physically at TGen).
+Scoring is John's, and his \textbf{v2 reanalysis supersedes the first pass}
+(\texttt{pfemp1/analysis\_v2/}, which is the authoritative write-up; its 32~MB input counts table
+and rendered figure are gitignored, its code and result tables are not).
+
+\paragraph{The comparator, which is the whole correction.} The assay runs on protein-G beads. The
+no-protein control wells still carry protein~G, while the CIDR wells carry protein~G loaded with
+\textbf{Fc-tagged} CIDR --- so baselining against no-protein accounts for the beads but not the Fc,
+and any design that binds Fc or the Fc--protein-G complex scores as a CIDR binder. v2 instead
+baselines against \textbf{50 QC'd non-CIDR Fc-loaded channels} (mAb pools and 8pww, every
+concentration; 50 of 61 survive a dropout~$<$10\% and Spearman~$\ge$0.70 QC), which differ from the
+CIDR samples only in the binding domain. The effect is not hypothetical: \textbf{none of v1's seven
+``broad binders'' survives} --- all seven sit in the top 15\% of the library for mAb binding.
+
+\paragraph{Calling.} Two thresholds, not one, chosen by a 2-D decoy search over $(p,\log_2\!FC)$
+using the non-pfemp1 library members as decoys: \textbf{Fisher $p \le 2.12\times10^{-5}$ and
+$\log_2\!FC \ge 1.9$ (3.7-fold) $\rightarrow$ 613 designs, 8 decoys, decoy FDR 0.020}. Breadth is a
+conjunction rather than a single stringent leg: called in CIDR$\alpha$1.4 \emph{and} positive in
+$\ge$3 of the other five at $p \le 10^{-3}$, $\log_2\!FC \ge 1.6$ $\rightarrow$ \textbf{18 designs},
+calibrated by the depletion direction (18 up in $\ge$3 of five, \textbf{0 down}) because only 8
+decoys survive the CIDR$\alpha$1.4 cut. The sets nest: \textbf{613 $\supset$ 38 $\supset$ 18}, where
+the 38 are the synthesis order --- three groups disjoint by priority (18 breadth, 10 top-FC
+CIDR$\alpha$1.4, 10 top-FC CIDR$\alpha$1.1). Signal is present only in CIDR$\alpha$1.4; the other
+five reach no cut at FDR 0.05. Carried caveats: one sample per variant, the 0.02 FDR is optimistic
+(held-out median 0.026 over 40 decoy splits), and the 613 are a candidate list, not confirmed
+binders.
+
+\subsection{Structural characterization of the 38 call-outs}
+\label{sec:callouts38}
+Separate from, but mechanistically continuous with, the hotspot-contact screen
+(\S\ref{sec:breadth}): fold the 38 call-outs against all six assayed variants
+($38\times6 = \mathbf{228}$ two-chain AF3 complexes) and ask not only \emph{whether} each binder
+binds but \emph{where}. Staged in \texttt{pfemp1/af3\_callouts38/}, which reuses
+\texttt{af3\_breadth/} by symlinking its \texttt{scripts/} and \texttt{hpc/} rather than copying
+them --- one emitter, one array runner, one contact screen. At 228 pairs the manifest-only
+self-emit architecture is unnecessary (it exists for the $\sim$914k-pair case) but is kept anyway,
+since \texttt{af3\_array.sbatch} is shared; the run is 3 array tasks. All AF3 conventions
+(\S\ref{sec:breadth}) are unchanged.
+
+\paragraph{Target sequence, resolved rather than assumed.} Chain~A is the panel record
+\texttt{cidra1-4-hb3var03-hb3} (252~aa, byte-identical in \texttt{panel6} and \texttt{panel42}, and
+the only one of the 42 variants carrying the exact 20-mer epitope). The alternative candidates were
+excluded on evidence: 8VDL chain~C is 76/252 resolved (\S\ref{sec:target}), and the Latent-X design
+target \texttt{fold\_pfemp1\_epcr\_model\_0} is shown to share this record's numbering by its own
+recorded hotspots 188/189/199 landing on F/F/E. \texttt{[verify]} full 252-aa identity of
+\texttt{fold\_pfemp1\_epcr\_model\_0} to the panel record is unconfirmed --- that file is not in the
+repo, and the 3-of-3 positional match is the available evidence.
+
+\paragraph{Epitope conservation across the six, which shapes the interpretation.}
+\texttt{build\_hotspot\_map.py} transfers 651--670 into each variant's numbering. All six map the
+20-mer window 20/20, but the \emph{core} does not survive everywhere: 3/3 in CIDR$\alpha$1.4
+(F188/F189/E199), 1.5a and 1.7 (same indices) and 1.6b (F187/F188/E198); \textbf{1/3} in 1.8a
+(Y188/F189/\textbf{K}200); and \textbf{0/3} in CIDR$\alpha$1.1
+(\textbf{L}189/\textbf{Y}190/\textbf{K}201). Ten of the 38 were selected on CIDR$\alpha$1.1 fold
+change --- against a variant preserving none of the three hotspots the designs were aimed at --- so
+those ten cannot be reading the conserved core, and the contact screen is what distinguishes
+``engages the other nine conserved window positions'' from ``binds elsewhere on the domain.''
+Contact cutoff 4.5\,\AA{} heavy-atom (\texttt{hotspot\_contact\_screen.py} default, recorded
+explicitly because it carries the scientific weight); per-position distances are stored so it can be
+changed post-hoc.
 
 \subsection{Redundancy clustering of the designs}
 \label{sec:cluster}

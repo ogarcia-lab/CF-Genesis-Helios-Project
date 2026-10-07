@@ -260,6 +260,56 @@ affinities --- a mechanistic breadth prior, sharper/more interpretable than glob
 measurement. \textbf{Next:} cross-check against the ipTM breadth (are high-ipTM ``broad'' binders
 gripping the conserved site or a variable face?); fold into the intern doc.
 
+\subsection*{2026-10-07 --- The array came back, the comparator was wrong, and the broad binders went away}
+Landed John's \textbf{v2 PepSeq reanalysis} (\texttt{pfemp1/analysis\_v2/}, commit
+\texttt{eaa4e2c}), which \textbf{supersedes} the first pass rather than refining it. The assay is
+protein-G beads: no-protein control wells still carry protein~G, and the CIDR wells carry protein~G
+loaded with \emph{Fc-tagged} CIDR --- so a no-protein baseline subtracts the beads but not the Fc,
+and Fc/protein-G binders read as CIDR binders. v2 baselines against 50 QC'd non-CIDR Fc-loaded
+channels instead. \textbf{None of v1's seven ``broad binders'' survives}; all seven sit in the top
+15\% of the library for mAb binding, three at the 99th--100th percentile. That is the headline and
+it is a negative one. What replaces it: \textbf{613 CIDR$\alpha$1.4 binders} ($p\le2.12\times10^{-5}$
+\emph{and} $\log_2\!FC\ge1.9$, decoy FDR 0.020) $\supset$ \textbf{38 call-outs} (the synthesis order)
+$\supset$ \textbf{18 strict broad binders}. Independent support that the 613 are not noise: the
+depletion mirror is empty (42 designs, 34 decoys, FDR 1.24), and \texttt{lx\_ipae} --- which the test
+never sees --- shifts from median 0.607 to 0.463. Standout \texttt{DP4\_14464}: called in 5 of 6
+variants, ipae 0.379, median mAb fold change only 2.2.
+
+\textbf{Staged the structural follow-up} (\texttt{pfemp1/af3\_callouts38/}, commit
+\texttt{24a475b}): all 38 call-outs $\times$ all 6 assayed variants $=$ \textbf{228} two-chain AF3
+folds, to ask where each binder actually lands. It reuses \texttt{af3\_breadth/} by \emph{symlinking}
+\texttt{scripts/} and \texttt{hpc/}, so there is one emitter, one array runner and one contact
+screen; inputs built by \texttt{callouts\_to\_binders\_csv.py} (38 designs, all 103~aa, cross-checked
+between \texttt{toOrder.csv} and \texttt{callouts\_38.csv}) and \texttt{build\_hotspot\_map.py}.
+
+\textbf{Decision --- the target sequence, settled from the data.} Three candidates were in play. The
+winner is the panel record \texttt{cidra1-4-hb3var03-hb3} (252~aa, identical in \texttt{panel6} and
+\texttt{panel42}, the only one of the 42 variants carrying the exact 20-mer). 8VDL chain~C is
+\emph{not} usable as a target sequence --- the deposit models only \textbf{76 of 252} residues
+(575--709, gaps 591--613, 628--647, 681--696). And the Latent-X design target
+\texttt{fold\_pfemp1\_epcr\_model\_0} turns out to be numbered identically to the panel record:
+John's input table carries \texttt{lx\_hotspots} $=$ \texttt{\{"A": ["188","189","199"]\}} for all
+20{,}930 PfEMP1 designs, and panel positions 188/189/199 are \texttt{F}, \texttt{F}, \texttt{E} ---
+F655/F656/E666 exactly, at offset $-467$ from 8VDL chain~C.
+\texttt{build\_hotspot\_map.py} independently places the epitope at 184--203. This retires the
+numbering ambiguity for everything downstream (a \emph{third} scheme, now recorded in Methods
+alongside the chain~C and BindCraft chain~A ones). \texttt{[verify]} full 252-aa identity of
+\texttt{fold\_pfemp1\_epcr\_model\_0} is still unconfirmed --- that file is not in the repo; the
+3-of-3 positional match is the evidence we have.
+
+\textbf{Result already in hand, before a single fold.} The hotspot map over \texttt{panel6}: all six
+variants map the 20-mer window 20/20, but the core motif does not survive everywhere --- 3/3 in
+CIDR$\alpha$1.4 (F188/F189/E199), 1.5a, 1.7 and 1.6b (F187/F188/E198); 1/3 in 1.8a
+(Y188/F189/\textbf{K}200); \textbf{0/3} in CIDR$\alpha$1.1 (\textbf{L}189/\textbf{Y}190/\textbf{K}201).
+Ten of the 38 were picked on CIDR$\alpha$1.1 fold change --- i.e.\ on a variant that preserves
+\emph{none} of the three hotspots these designs were aimed at. Those ten cannot be reading the
+conserved core; either they engage the window's other nine conserved positions or they bind
+elsewhere. That makes the 228-fold run a real test rather than a description, and it reframes the
+project's central claim: ``broad'' has to be shown to mean \emph{conserved-hotspot} broad, not
+merely cross-reactive. \textbf{Next:} emit the 228 JSONs and submit (3 array tasks, gpu-v100), then
+\texttt{extract\_iptm.py} $+$ \texttt{hotspot\_contact\_screen.py} (4.5\,\AA{} heavy-atom) and read
+contact engagement per status group.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...
