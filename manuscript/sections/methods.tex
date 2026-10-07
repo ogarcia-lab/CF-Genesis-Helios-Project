@@ -193,6 +193,16 @@ screen (\S\ref{sec:breadth}) and of DP4 selection. Because the Latent-X designs 
 only (no coordinates; LX's \texttt{binder\_file} points at upstream uploads we do not have), the only
 structures available are the AF3 breadth complexes, from which we take chain~B (the minibinder).
 
+\paragraph{Scope of the clustered set --- it is not a random sample.} Structures exist only for
+designs the parked breadth screen reached, i.e.\ the first $\sim$5{,}291 binders in screen order.
+That order is the Latent-X dump's own, and the dump is \textbf{sorted by \texttt{lx\_ipae}}
+(Pearson $r = +0.982$ between screen index and \texttt{lx\_ipae} across all 21{,}759 designs;
+median \texttt{lx\_ipae} 0.463 in the folded prefix vs 0.665 in the remainder). The clustered set
+is therefore the \textbf{best quartile by predicted interface quality}, and every redundancy and
+diversity number below is scoped to that quartile rather than to the library. Resuming the screen
+folds progressively lower-ipae designs, so the redundancy figures should be re-read, not assumed
+stable, as coverage grows.
+
 \paragraph{Pipeline.} One representative complex per binder (default the on-target
 \texttt{cidra1-4-hb3var03-hb3} fold; deterministic fallback recorded per binder) $\rightarrow$ chain~B
 PDB $+$ its mean CA pLDDT (\texttt{extract\_binder\_chains.py}). A confidence gate then drops

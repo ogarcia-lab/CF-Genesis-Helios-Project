@@ -221,7 +221,13 @@ const NODES = [
    <p>Two findings worth carrying: structure-vs-sequence agreement is ≈0 (adjusted Rand) — the two
    views flag <em>different</em> designs as redundant — and an early 2 Å RMSD cutoff was
    miscalibrated (above the 1.31 Å median nearest neighbour), inflating redundancy until it was
-   recut at 0.5 Å.</p>`,
+   recut at 0.5 Å.</p>
+   <div class="flag warn"><strong>Scope: not a random sample.</strong> Structures exist only for
+   the designs the parked screen reached, and the LX dump is <strong>sorted by lx_ipae</strong>
+   (r = +0.982 between screen index and lx_ipae over all 21,759). So the clustered set is the
+   <em>best quartile by predicted interface quality</em> — median lx_ipae 0.463 vs 0.665 in the
+   unfolded remainder. "The designs are diverse" is a claim about that quartile, not the library.
+   Discovered 2026-10-07, after the numbers were first reported.</div>`,
    files:["docs/clustering_characterization/README.md",
           "pfemp1/af3_breadth/scripts/cluster_redundancy.py"]},
 

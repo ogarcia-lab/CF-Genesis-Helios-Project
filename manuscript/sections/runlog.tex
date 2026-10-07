@@ -310,6 +310,43 @@ merely cross-reactive. \textbf{Next:} emit the 228 JSONs and submit (3 array tas
 \texttt{extract\_iptm.py} $+$ \texttt{hotspot\_contact\_screen.py} (4.5\,\AA{} heavy-atom) and read
 contact engagement per status group.
 
+\subsection*{2026-10-07 (cont.) --- Locating the 38 in design space; the LX dump is sorted by ipae}
+Merged Olivia's five commits (RMSD thread: \texttt{scripts/silhouette\_scores.py},
+\texttt{BinderRMSDCalculations.py}, \texttt{align\_movie.py}, notebooks, \texttt{docs/RMSD/}
+figures, the 5k/20k FASTAs, poster schematics) and asked whether the 38 call-outs can be placed on
+the existing design-space maps.
+
+\textbf{The join works.} The DP4 ids are a \emph{prefix} of \texttt{library\_member}
+(\texttt{DP4\_14464\_00148}), and for LX rows \texttt{design\_ID} $=$ \texttt{lx\_uuid}; so
+\texttt{DP4\_\#\#\#\#\#} $\rightarrow$ uuid resolves \textbf{38/38}, distinct, with
+\texttt{lx\_sequence} matching \texttt{toOrder.csv} for all 38 (0 mismatches). All 38 are in the
+breadth screen's input list. \textbf{23 of the 38 fall within the first 5{,}291 binders} --- i.e.\
+they were already folded by the parked screen and already carry cluster assignments and MDS
+coordinates. By group: 13/18 breadth, 9/10 top-FC CIDR$\alpha$1.4, but only
+\textbf{1/10 top-FC CIDR$\alpha$1.1}.
+
+\textbf{Why that is lopsided --- and a caveat that propagates backwards.} The LX dump is
+\textbf{sorted by \texttt{lx\_ipae}}: Pearson $r = +0.982$ between screen-order index and
+\texttt{lx\_ipae} over all 21{,}759 designs. So the screen's parked first 24\% is not a random
+sample, it is the \textbf{best quartile by predicted interface quality} (median \texttt{lx\_ipae}
+0.463 vs 0.665 for the unfolded remainder). Everything measured on that subset inherits this:
+in particular the 2026-07-15/16 conclusion that \emph{``the Latent-X set is genuinely diverse, not
+a pile of duplicates''} ($\sim$3\% sequence, $\sim$3\% backbone, $\sim$16\% fold redundancy) is a
+statement about the \textbf{top-ipae quartile}, not the full library --- the entries above are not
+wrong but their scope was unstated. Resuming the screen would also, by construction, be folding
+progressively \emph{worse} designs.
+
+\textbf{A convergence worth noting.} Median \texttt{lx\_ipae} by status group: top-FC
+CIDR$\alpha$1.4 \textbf{0.428}, breadth \textbf{0.474}, top-FC CIDR$\alpha$1.1 \textbf{0.665}. That
+last number is exactly the median of the \emph{unfolded} remainder --- the CIDR$\alpha$1.1 group
+sits at bottom-three-quartiles interface quality. So two independent signals now point the same
+way about those ten designs: they were selected on a variant that conserves \textbf{none} of
+F655/F656/E666, and their predicted interfaces are the worst of the 38. \textbf{Next:} the
+228-fold run yields chain-B monomers for \emph{all} 38 (\texttt{extract\_binder\_chains.py}), so
+all 38 can be projected into the existing clustering --- not just the 23 that are already in it ---
+and overlaid on the MDS maps by status group. Prediction to test, recorded before looking: the
+CIDR$\alpha$1.1 ten will not sit with the breadth designs.
+
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
 % What: ...
