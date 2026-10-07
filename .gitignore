@@ -67,3 +67,15 @@ tmp/
 !bindcraft_8vdl_example/*.csv
 !bindcraft_8vdl_example/*.tcl
 !bindcraft_8vdl_example/*.gif
+
+# local staging, never committed
+_data/
+_inbox/
+
+# ---- John's v2 PepSeq reanalysis package (pfemp1/analysis_v2/): the code + results tables
+#      are small and ARE tracked (they are the provenance of the 613/38/18). The raw input
+#      counts table (32 MB) and the rendered six-panel figure (10 MB) are not -- both come
+#      from ~/Downloads/PfEMP1minibindersAnalysis.zip and the figure is regenerable from the
+#      counts table via code/05_figure_array.R. See pfemp1/analysis_v2/README.md.
+pfemp1/analysis_v2/data/
+pfemp1/analysis_v2/figures/
