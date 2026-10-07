@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helios Minibinder Map</title>
+<style>
+  :root{
+    --bg:#fbfaf8; --panel:#fff; --ink:#1b1a18; --muted:#6a6761; --line:#ddd9d2;
+    --data:#3d6fb4; --stage:#4a7f57; --result:#9a6a1f; --decision:#8a4a7d;
+    --dead:#a33a33; --open:#4b5563;
+    --accent:#1b1a18;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#14161a; --panel:#1c1f25; --ink:#e9e6e1; --muted:#9a968f; --line:#2e333b;
+      --data:#7aa8e8; --stage:#79c28c; --result:#e0ad55; --decision:#cf93c2;
+      --dead:#f08a82; --open:#9aa4b2; --accent:#e9e6e1;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#14161a; --panel:#1c1f25; --ink:#e9e6e1; --muted:#9a968f; --line:#2e333b;
+    --data:#7aa8e8; --stage:#79c28c; --result:#e0ad55; --decision:#cf93c2;
+    --dead:#f08a82; --open:#9aa4b2; --accent:#e9e6e1;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  header{padding:28px 16px 10px; max-width:1500px; margin:0 auto}
+  h1{font-size:1.5rem; margin:0 0 .3rem; letter-spacing:-.01em}
+  .sub{color:var(--muted); max-width:70ch; margin:0 0 .2rem}
+  .sub code{font-size:.92em}
+  code,kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .wrap{display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:18px;
+        max-width:1500px; margin:0 auto; padding:10px 16px 60px}
+  @media (max-width:1000px){ .wrap{grid-template-columns:1fr} }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px}
+  .graph{overflow-x:auto; padding:6px}
+  svg{display:block; min-width:1080px; width:100%; height:auto}
+  .node rect{stroke-width:1.5; rx:8; ry:8; cursor:pointer;
+             transition:filter .12s ease, opacity .12s ease}
+  .node:hover rect{filter:brightness(1.07)}
+  .node text{pointer-events:none; font-size:12.5px; font-weight:600; fill:#fff}
+  .node text.sub{font-weight:400; font-size:11px; fill:#fff; opacity:.86}
+  .node.sel rect{stroke:var(--accent); stroke-width:3}
+  .node.dim{opacity:.28}
+  .edge{fill:none; stroke:var(--line); stroke-width:1.6}
+  .edge.super{stroke:var(--dead); stroke-dasharray:5 4}
+  .edge.dim{opacity:.18}
+  .elabel{font-size:10.5px; fill:var(--muted)}
+  .colhdr{font-size:11px; fill:var(--muted); letter-spacing:.09em; text-transform:uppercase}
+  .legend{display:flex; flex-wrap:wrap; gap:14px; padding:12px 16px; color:var(--muted);
+          font-size:12.5px; align-items:center}
+  .swatch{display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px;
+          vertical-align:-1px}
+  aside{position:sticky; top:14px; align-self:start; max-height:calc(100vh - 28px); overflow:auto}
+  aside .inner{padding:16px 18px 20px}
+  aside h2{font-size:1.06rem; margin:0 0 2px; letter-spacing:-.01em}
+  .kind{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted);
+        margin-bottom:10px}
+  aside p{margin:0 0 11px}
+  aside ul{margin:0 0 11px; padding-left:18px}
+  aside li{margin-bottom:5px}
+  .files{border-top:1px solid var(--line); padding-top:11px; margin-top:4px}
+  .files div{font-family:ui-monospace,Menlo,monospace; font-size:11.5px; color:var(--muted);
+             word-break:break-all; margin-bottom:4px}
+  pre{background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:9px 10px;
+      overflow-x:auto; font-size:11.5px; margin:0 0 11px}
+  .flag{border-left:3px solid var(--result); padding:7px 11px; background:var(--bg);
+        border-radius:0 7px 7px 0; font-size:13px; margin:0 0 11px}
+  .flag.warn{border-left-color:var(--dead)}
+  .hint{color:var(--muted); font-size:13px}
+  footer{max-width:1500px; margin:0 auto; padding:0 16px 40px; color:var(--muted); font-size:12.5px}
+  a{color:inherit}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Helios minibinder map</h1>
+  <p class="sub">How a PfEMP1 CIDRα1 design campaign got from a crystal structure to 18 candidate
+  broad binders — and which of those links are load-bearing. Click any node. Every claim here
+  points at a file or a command in this repo; unconfirmed ones are marked <strong>[verify]</strong>.</p>
+  <p class="sub">Written 2026-10-07. Companion to <code>manuscript/main.pdf</code>, which is the
+  chronological record; this is the same material as a dependency graph.</p>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="card graph"><svg id="g" viewBox="0 0 1180 700" role="img"
+         aria-label="Dependency graph of the PfEMP1 minibinder campaign"></svg></div>
+    <div class="legend card" style="margin-top:12px">
+      <span><i class="swatch" style="background:var(--data)"></i>input / data</span>
+      <span><i class="swatch" style="background:var(--stage)"></i>pipeline stage</span>
+      <span><i class="swatch" style="background:var(--result)"></i>result</span>
+      <span><i class="swatch" style="background:var(--decision)"></i>decision</span>
+      <span><i class="swatch" style="background:var(--dead)"></i>superseded / retracted</span>
+      <span><i class="swatch" style="background:var(--open)"></i>open question</span>
+      <span style="color:var(--dead)">— — —  supersedes</span>
+    </div>
+  </div>
+
+  <aside class="card"><div class="inner" id="panel"></div></aside>
+</div>
+
+<footer>
+  Regenerate nothing — this file is hand-maintained. When a stage changes, edit the
+  <code>NODES</code> array at the bottom of this file in the same commit as the change, the way
+  <code>manuscript/sections/runlog.tex</code> gets an entry. Kept in-repo deliberately: a chat
+  artifact cannot be loaded by a future session.
+</footer>
+
+<script>
+// ---------------------------------------------------------------------------
+// The graph. Columns are campaign stages, left to right. `col` picks the column,
+// `row` the vertical slot within it. Everything a panel shows lives on the node.
+// ---------------------------------------------------------------------------
+const COLS = ["Target", "Design", "In-silico screen", "Selection", "Assay", "Reanalysis", "Now"];
+
+const NODES = [
+  {id:"reyes", col:0, row:0, kind:"data", label:"Reyes et al. 2024",
+   sub:"the conserved-hotspot claim",
+   body:`<p>Identifies the residues that broadly reactive antibodies — and EPCR itself — depend
+   on: the EB-helix double-Phe <strong>F655/F656</strong> plus EBS-helix <strong>E666</strong>
+   (and a secondary E581 site). This is the paper the whole project rests on: it is the reason to
+   believe a hypervariable antigen has an invariant handle at all.</p>
+   <p>Everything downstream inherits this as a premise, not a measurement.</p>`,
+   files:["manuscript/refs.bib", "manuscript/sections/methods.tex §Target and epitope"]},
+
+  {id:"8vdl", col:0, row:1, kind:"data", label:"8VDL",
+   sub:"HB3VAR03 CIDRα1.4 + C7 Fab",
+   body:`<p>The structural anchor: chain C = CIDR antigen, chains H/L = the C7 antibody. It fixes
+   the epitope's identity and its numbering.</p>
+   <div class="flag warn"><strong>It is not a target sequence.</strong> The deposit models only
+   <strong>76 of 252</strong> residues of chain C — resolved 575–709 with gaps at 591–613,
+   628–647 and 681–696. The 651–670 epitope itself is fully resolved, which is why 8VDL is still
+   the numbering reference; but every AF3 fold takes its chain A from the variant panel, where the
+   domain is present at full length.</div>`,
+   files:["pfemp1/data/8VDL.pdb"]},
+
+  {id:"epitope", col:0, row:2, kind:"decision", label:"Epitope 651–670",
+   sub:"FDSFFFQVIYKFNEGEAKWN",
+   body:`<p>One contiguous island; core hotspots F655 / F656 / E666. It is indexed
+   <strong>three</strong> ways across this project's artifacts, which has already caused one
+   visualization slip (2026-06-22, off by one on the Phe pair). Resolved 2026-10-07 — all three
+   are now pinned:</p>
+   <ul>
+     <li><strong>8VDL chain C</strong> — 651–670, hotspots 655/656/666. The canonical scheme.</li>
+     <li><strong>BindCraft chain A</strong> — offset <strong>−574</strong>; hotspots 81/82/92.</li>
+     <li><strong>Panel / Latent-X full-domain</strong> — offset <strong>−467</strong>; epitope
+         <strong>184–203</strong>, hotspots <strong>188/189/199</strong>. This is the one the
+         designs and all AF3 folds use.</li>
+   </ul>
+   <p>The third was not assumed. Latent-X recorded its own hotspots as
+   <code>{"A": ["188","189","199"]}</code>, and positions 188/189/199 of the panel record are
+   F, F, E — F655/F656/E666 exactly.</p>`,
+   files:["pfemp1/af3_callouts38/inputs/hotspot_map.csv",
+          "manuscript/sections/methods.tex §Epitope numbering"]},
+
+  {id:"panel", col:0, row:3, kind:"data", label:"CIDR variant panels",
+   sub:"42 / 30 / 6, nested",
+   body:`<p>50 CIDR variants in one spreadsheet; three nested panels pick subsets.
+   <strong>panel42</strong> is the breadth panel (13 CIDR subclasses, only 7 of them CIDRα1.4 —
+   so "breadth" there spans EPCR- and non-EPCR-binding classes alike). <strong>panel6</strong> is
+   the six variants physically at TGen, i.e. the ones that were actually assayed.</p>
+   <p>The CIDRα1.4 record <code>cidra1-4-hb3var03-hb3</code> (252 aa) is byte-identical in panel42
+   and panel6, and is the <em>only</em> one of the 42 carrying the exact 20-mer epitope.</p>`,
+   files:["pfemp1/data/variants/CIDR_panels.xlsx", "pfemp1/data/variants/panel6.fasta",
+          "pfemp1/data/variants/README.md"]},
+
+  {id:"lx", col:1, row:1, kind:"stage", label:"Latent-X generation",
+   sub:"~500k → 21,759 pass LX filters",
+   body:`<p>Generated against <code>fold_pfemp1_epcr_model_0</code> with hotspots 188/189/199
+   (20,930 designs; a further 829 against <code>fold_pfemp1_epcr_mod</code> at 188/189 only).
+   All designs are <strong>103 aa</strong>.</p>
+   <div class="flag"><strong>Sequences only.</strong> LX's <code>binder_file</code> column points
+   at upload paths we never received, so no coordinates came with the designs. Every structure in
+   this project is an AF3 prediction — which is why chain B of the fold complexes is the only
+   route to a binder structure.</div>
+   <p>Two other generators were tried for this target: BindCraft (via Tamarind's GUI, the worked
+   8VDL example) and RFD3+ProteinMPNN (the scaffold pipeline). Which produces the best
+   AF3-validated interface at the hotspot is still open.</p>`,
+   files:["pfemp1/af3_breadth/inputs/binders.csv", "pfemp1/data/lx/README.md",
+          "bindcraft_8vdl_example/"]},
+
+  {id:"breadth", col:2, row:0, kind:"stage", label:"AF3 breadth screen",
+   sub:"binder × variant ipTM — PARKED ~24%",
+   body:`<p>Folds every design against every panel variant as a two-chain complex (chain A =
+   variant, chain B = binder) and reads interface ipTM; ranks by how <em>many</em> variants clear
+   ipTM &gt; 0.85. At ~914k pairs there is no up-front emit — each Slurm array task self-emits
+   only its own 100 JSONs by pair index.</p>
+   <div class="flag"><strong>Status: parked at ~24%</strong> (~2,200 of 9,139 tasks). Outputs were
+   moved off the purged <code>/scratch</code> onto <code>/tgen_labs/altin/</code>. Resumable —
+   the <code>_DONE</code>/CIF check means resubmitting the same command picks up where it
+   stopped.</div>`,
+   files:["pfemp1/af3_breadth/README.md", "pfemp1/af3_breadth/HANDLING_OUTPUTS.md",
+          "pfemp1/af3_breadth/hpc/af3_array.sbatch"]},
+
+  {id:"hscreen", col:2, row:1, kind:"result", label:"Hotspot-contact screen",
+   sub:"222,013 folds: does it touch the epitope?",
+   body:`<p>The mechanistic companion to ipTM: per fold, the minimum heavy-atom distance from the
+   binder to each epitope residue (contact ≤ 4.5 Å), with per-position distances stored so the
+   threshold can be changed afterwards.</p>
+   <p>Per fold: <strong>55.4%</strong> contact the epitope, 33.8% a core hotspot, 30.5% a
+   <em>conserved</em> core hotspot, only <strong>3.5%</strong> all three cores at once. Per
+   binder: 3,770 engage a conserved core hotspot in ≥10 variants, but engaging all three broadly
+   is rare (6 designs in ≥10 variants).</p>
+   <div class="flag">These are predicted <em>contacts</em>, not affinities — a sharper breadth
+   prior than global ipTM, not a binding measurement.</div>`,
+   files:["pfemp1/af3_breadth/scripts/hotspot_contact_screen.py",
+          "pfemp1/af3_breadth/scripts/build_hotspot_map.py"]},
+
+  {id:"cluster", col:2, row:2, kind:"result", label:"Redundancy clustering",
+   sub:"the designs are genuinely diverse",
+   body:`<p>Run before spending synthesis slots on near-duplicates. On 5,196 gated designs:
+   ~3% redundant by sequence (≥90% id), ~3% by backbone (RMSD ≤ 0.5 Å), ~16% by fold
+   (TM ≥ 0.90); cross-view consensus <strong>167/5,196 (3.2%)</strong>, i.e. 5,029 distinct
+   designs.</p>
+   <p>Two findings worth carrying: structure-vs-sequence agreement is ≈0 (adjusted Rand) — the two
+   views flag <em>different</em> designs as redundant — and an early 2 Å RMSD cutoff was
+   miscalibrated (above the 1.31 Å median nearest neighbour), inflating redundancy until it was
+   recut at 0.5 Å.</p>`,
+   files:["docs/clustering_characterization/README.md",
+          "pfemp1/af3_breadth/scripts/cluster_redundancy.py"]},
+
+  {id:"dp4", col:3, row:1, kind:"decision", label:"DP4 selection",
+   sub:"the designs put on the array",
+   body:`<p>The pick list that became physical peptides. Selection leaned on the breadth metric
+   from the previous round (count of variants with ipTM &gt; 0.85).</p>
+   <div class="flag">The 0.85 threshold is inherited, not re-derived for this round's score
+   distribution — still an open item.</div>`,
+   files:["manuscript/sections/methods.tex §Cross-variant breadth screen"]},
+
+  {id:"pepseq", col:4, row:1, kind:"stage", label:"PepSeq array assay",
+   sub:"TGen; 6 CIDR variants",
+   body:`<p>The designs were synthesized onto a TGen PepSeq CIDR protein array and assayed against
+   the six panel6 variants. Read out as sequencing counts per design per channel.</p>
+   <div class="flag warn"><strong>Protein-G beads, Fc-tagged CIDR.</strong> This one assay detail
+   is what invalidated the first analysis — see the reanalysis node.</div>`,
+   files:["pfemp1/analysis_v2/data/counts_annotated.csv (36,000 × 147; gitignored, 32 MB)"]},
+
+  {id:"v1", col:5, row:0, kind:"dead", label:"v1 analysis",
+   sub:"7 broad binders — RETRACTED",
+   body:`<div class="flag warn"><strong>Superseded in full.</strong> v1 baselined against
+   no-protein control wells and called 406 binders, of which 7 were "broad by specificity
+   margin".</div>
+   <p>The error: no-protein wells still carry protein G, while CIDR wells carry protein G loaded
+   with <em>Fc-tagged</em> CIDR. So the baseline subtracted the beads but not the Fc, and anything
+   sticky to Fc or the Fc–protein-G complex scored as a CIDR binder.</p>
+   <p><strong>None of the seven survives v2.</strong> All seven sit in the top 15% of the library
+   for mAb binding, three at the 99th–100th percentile; several are up 38–48× against irrelevant
+   antibodies. Three (<code>DP4_15369</code>, <code>DP4_23562</code>, <code>DP4_18039</code>) are
+   still CIDRα1.4 binders in v2 — but not broad ones.</p>`,
+   files:["pfemp1/analysis_v2/README.md §What changed from v1"]},
+
+  {id:"v2", col:5, row:1, kind:"stage", label:"v2 reanalysis",
+   sub:"matched Fc-loaded baseline",
+   body:`<p>John's reanalysis, and the authoritative method write-up. Baselines against
+   <strong>50 QC'd non-CIDR Fc-loaded channels</strong> (mAb pools + 8pww, all concentrations;
+   50 of 61 survive a &lt;10% dropout and Spearman ≥ 0.70 QC). Those differ from the CIDR samples
+   only in the binding domain, so they subtract exactly the confound v1 left in.</p>
+   <p><strong>Calling uses two thresholds, not one</strong>, chosen by a 2-D decoy search over
+   (p, log2FC) with non-pfemp1 library members as decoys — Fisher p alone clears designs at barely
+   1.1-fold at high abundance.</p>
+   <p>Validation that it is not machinery: the depletion mirror is empty (42 designs vs 34 decoys,
+   FDR 1.24), and <code>lx_ipae</code> — which the test never sees — shifts from median 0.607 to
+   0.463.</p>`,
+   files:["pfemp1/analysis_v2/README.md", "pfemp1/analysis_v2/code/01_fisher_all.R",
+          "pfemp1/analysis_v2/code/03_breadth_callouts.R"]},
+
+  {id:"n613", col:5, row:2, kind:"result", label:"613 CIDRα1.4 binders",
+   sub:"p ≤ 2.12e-5 AND log2FC ≥ 1.9",
+   body:`<p>Decoy FDR 0.020 (8 decoys). The decision boundary is exact rather than fitted — Fisher
+   p depends only on a member's two counts and the two fixed sequencing totals.</p>
+   <div class="flag"><strong>Only CIDRα1.4 carries signal.</strong> The same 2-D search per variant
+   reaches no cut at FDR 0.05 for CIDRα1.1, 1.6b or 1.7, and only at near-zero yield for 1.5a and
+   1.8a. On held-out decoy splits CIDRα1.4 returns 0.068 while the others return 0.26–2.04.</div>
+   <div class="flag warn"><strong>The 0.02 FDR is optimistic</strong> — the cut is chosen and
+   scored on the same decoys. Held-out median over 40 splits: <strong>0.026</strong>
+   (IQR 0.018–0.036). And there is <strong>one sample per variant</strong>: nothing separates a
+   CIDRα1.4 protein effect from that sample's preparation. A candidate list, not confirmed
+   binders.</div>`,
+   files:["pfemp1/analysis_v2/results/CIDRa14_binders_613.csv",
+          "pfemp1/analysis_v2/results/selection_bias.csv"]},
+
+  {id:"n38", col:5, row:3, kind:"result", label:"38 call-outs",
+   sub:"the synthesis order",
+   body:`<p>Three groups, disjoint by priority (breadth &gt; CIDRα1.4 &gt; CIDRα1.1), so a top-10
+   list is topped up from further down when an entry is already claimed:</p>
+   <ul>
+     <li><strong>18</strong> <code>breadth_CIDRa1.4+&gt;=3of5</code> — ranked by the
+         <em>second</em>-highest fold change of the six, so one strong variant cannot carry a
+         design</li>
+     <li><strong>10</strong> <code>topFC_CIDRa1.4</code></li>
+     <li><strong>10</strong> <code>topFC_CIDRa1.1</code> — note which variant this is; see the
+         open question</li>
+   </ul>
+   <p>Standout <code>DP4_14464</code>: called in 5 of 6 variants, elevated in all six, lx_ipae
+   0.379 (top ~5%), median mAb fold change only 2.2 — clean where the v1 broad binders were not.
+   All 38 are 103 aa.</p>`,
+   files:["pfemp1/analysis_v2/results/toOrder.csv",
+          "pfemp1/analysis_v2/results/callouts_38.csv",
+          "pfemp1/af3_callouts38/inputs/binder_meta.csv"]},
+
+  {id:"n18", col:5, row:4, kind:"result", label:"18 strict broad binders",
+   sub:"CIDRα1.4 AND ≥3 of the other 5",
+   body:`<p>At p ≤ 1e-3, log2FC ≥ 1.6 on the corroborating legs — deliberately looser than the
+   CIDRα1.4 cut, because applying the CIDRα1.4 pair to the other five carries a decoy FDR of
+   0.33–0.81 each. The stringency comes from the <em>conjunction</em>, not from any one leg.</p>
+   <p>Calibrated by direction rather than decoys (only 8 decoys survive the CIDRα1.4 cut, so any
+   subset carries ~0–1 — counting noise): among the 613, <strong>18 are up in ≥3 of five and 0 are
+   down in ≥3</strong>, with zero down-calls anywhere in the threshold grid at k ≥ 3.</p>
+   <div class="flag warn">Zero down-calls <em>bounds</em> the breadth FDR, it does not measure it —
+   a Poisson limit gives FDR &lt; 0.18 at 18 designs. Cross-reactivity is real but weak: the 613
+   sit 1.2–1.4× above matched random sets in the other five, against 4.7× for CIDRα1.4 itself.</div>`,
+   files:["pfemp1/analysis_v2/results/breadth_designs.csv",
+          "pfemp1/analysis_v2/results/breadth_grid.csv"]},
+
+  {id:"run38", col:6, row:1, kind:"stage", label:"af3_callouts38",
+   sub:"38 × 6 = 228 folds — STAGED",
+   body:`<p>The structural follow-up: fold all 38 call-outs against all six assayed variants and
+   ask not just whether each binds but <strong>where</strong>. Reuses <code>af3_breadth/</code> by
+   <em>symlinking</em> its <code>scripts/</code> and <code>hpc/</code> — one emitter, one array
+   runner, one contact screen. 3 array tasks on gpu-v100.</p>
+   <div class="flag"><strong>Status: inputs staged and committed, no JSONs emitted, nothing
+   submitted.</strong></div>
+   <pre>python3 scripts/emit_af3_jsons.py \\
+    --binders  inputs/binders.csv \\
+    --variants inputs/variants/panel.fasta \\
+    --manifest 05_af3/inputs_manifest.csv --manifest-only
+sbatch --job-name af3_callouts38 --array=1-3 hpc/af3_array.sbatch $(pwd)</pre>`,
+   files:["pfemp1/af3_callouts38/README.md",
+          "pfemp1/af3_breadth/scripts/callouts_to_binders_csv.py"]},
+
+  {id:"tgt", col:6, row:0, kind:"decision", label:"Target sequence",
+   sub:"resolved from data, not assumed",
+   body:`<p>Three candidates were in play for chain A. The winner is the panel record
+   <strong><code>cidra1-4-hb3var03-hb3</code></strong> (252 aa), with the epitope at 184–203.</p>
+   <ul>
+     <li><strong>8VDL chain C</strong> — excluded: 76 of 252 residues modelled.</li>
+     <li><strong>fold_pfemp1_epcr_model_0</strong> (the LX design target) — shown to share the
+         panel record's numbering by its own recorded hotspots 188/189/199 landing on F, F, E.</li>
+     <li><strong>panel record</strong> — chosen. <code>build_hotspot_map.py</code> independently
+         places the epitope at chain-A 184–203 with core F188/F189/E199.</li>
+   </ul>
+   <div class="flag"><strong>[verify]</strong> Full 252-aa identity of
+   <code>fold_pfemp1_epcr_model_0</code> to the panel record is unconfirmed — that file is not in
+   this repo. The 3-of-3 positional match is the evidence in hand.</div>`,
+   files:["pfemp1/af3_callouts38/README.md §The target, and why this one"]},
+
+  {id:"hmap", col:6, row:2, kind:"result", label:"panel6 conservation",
+   sub:"the core is NOT conserved in CIDRα1.1",
+   body:`<p>All six variants map the 20-mer window 20/20, but the <em>core</em> motif does not
+   survive everywhere:</p>
+   <pre>variant                      ident  core   F655  F656  E666
+cidra1-4-hb3var03-hb3        20/20  3/3    F188  F189  E199
+cidra1-7-1965-8-1965         13/20  3/3    F188  F189  E199
+cidra1-5a-1965-2-1965        12/20  3/3    F188  F189  E199
+cidra1-6b-ga018-ers010570    12/20  3/3    F187  F188  E198
+cidra1-8a-ga026-ers010178     9/20  1/3    Y188  F189  K200
+cidra1-1-2110-3-2110          9/20  0/3    L189  Y190  K201</pre>
+   <p>Generated by <code>build_hotspot_map.py --ref cidra1-4-hb3var03-hb3</code>; the per-position
+   table is committed.</p>`,
+   files:["pfemp1/af3_callouts38/inputs/hotspot_map.csv"]},
+
+  {id:"open", col:6, row:3, kind:"open", label:"What does ‘broad’ mean?",
+   sub:"the question this run decides",
+   body:`<p>The premise is that breadth comes from targeting <em>functionally constrained</em>
+   residues — so a broad hit ought to be gripping F655/F656/E666. But across the six assayed
+   variants the core is 3/3 conserved in only four, 1/3 in CIDRα1.8a and <strong>0/3 in
+   CIDRα1.1</strong> — and <strong>10 of the 38 were selected on CIDRα1.1 fold change</strong>.</p>
+   <p>Those ten cannot be reading the conserved core. Either they engage the window's other nine
+   conserved positions, or they bind a different surface entirely. Cross-reactivity here can be
+   earned without the conserved core, so the assay definition of "broad" and the mechanistic one
+   come apart.</p>
+   <p><strong>What decides it:</strong> the 228-fold contact screen at 4.5 Å. If broad designs are
+   not on the core, the project's selection metric is not measuring the thing the hypothesis is
+   about.</p>
+   <p>Also open: whether 6 variants can distinguish this at all, or whether it needs the 42-variant
+   panel — and what the confirmatory wet experiment is, given one sample per variant.</p>`,
+   files:["manuscript/sections/open_questions.tex"]},
+];
+
+const EDGES = [
+  ["reyes","epitope","defines hotspots"], ["8vdl","epitope","fixes numbering"],
+  ["epitope","lx","design objective"], ["panel","breadth","42 variants"],
+  ["lx","breadth",""], ["lx","cluster",""], ["breadth","hscreen","folds"],
+  ["epitope","hscreen","contact target"], ["breadth","dp4","ipTM > 0.85"],
+  ["cluster","dp4","de-duplicate"], ["dp4","pepseq","synthesized"],
+  ["pepseq","v1",""], ["pepseq","v2","re-scored"], ["v2","v1","SUPERSEDES","super"],
+  ["v2","n613",""], ["n613","n38","shortlist"], ["n38","n18","⊃"],
+  ["n38","run38","the 38"], ["panel","tgt","panel6"], ["8vdl","tgt","excluded"],
+  ["tgt","run38","chain A"], ["epitope","hmap",""], ["panel","hmap","6 variants"],
+  ["hmap","open","0/3 in α1.1"], ["n38","open","10 picked on α1.1"],
+  ["run38","open","answers"], ["hscreen","run38","same tooling"],
+];
+
+// ---- layout -------------------------------------------------------------
+// evenly spread the 7 columns across the viewBox so nothing clips at either edge and
+// every gap is wide enough to carry an edge label
+const VB_W = 1180, MARGIN = 30, NW = 126, NH = 46, ROW_H = 126, TOP = 92;
+const COL_X = COLS.map((_, i) =>
+  MARGIN + i * ((VB_W - 2 * MARGIN - NW) / (COLS.length - 1)));
+const KIND_VAR = {data:"--data", stage:"--stage", result:"--result",
+                  decision:"--decision", dead:"--dead", open:"--open"};
+const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
+NODES.forEach(n => { n.x = COL_X[n.col]; n.y = TOP + n.row * ROW_H; });
+
+const svg = document.getElementById("g");
+const NS = "http://www.w3.org/2000/svg";
+const el = (t, a={}) => { const e = document.createElementNS(NS, t);
+  for (const k in a) e.setAttribute(k, a[k]); return e; };
+
+// column headers
+COLS.forEach((c, i) => {
+  const t = el("text", {x: COL_X[i] + NW/2, y: 46, "text-anchor":"middle", class:"colhdr"});
+  t.textContent = c; svg.appendChild(t);
+});
+
+// edges first, so nodes sit on top
+const edgeEls = [];
+EDGES.forEach(([a, b, label, cls]) => {
+  const A = byId[a], B = byId[b];
+  const x1 = A.x + NW, y1 = A.y + NH/2, x2 = B.x, y2 = B.y + NH/2;
+  const mx = (x1 + x2) / 2;
+  const p = el("path", {d:`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`,
+                        class: "edge" + (cls ? " " + cls : "")});
+  svg.appendChild(p);
+  const parts = [p];
+  if (label) {
+    const t = el("text", {x: mx, y: (y1 + y2)/2 - 5, "text-anchor":"middle", class:"elabel"});
+    t.textContent = label; svg.appendChild(t); parts.push(t);
+  }
+  edgeEls.push({a, b, parts});
+});
+
+// nodes
+const nodeEls = {};
+NODES.forEach(n => {
+  const g = el("g", {class:"node", tabindex:"0", role:"button"});
+  const fill = `var(${KIND_VAR[n.kind]})`;
+  g.appendChild(el("rect", {x:n.x, y:n.y, width:NW, height:NH, fill, stroke:fill}));
+  const t1 = el("text", {x:n.x + NW/2, y:n.y + 19, "text-anchor":"middle"});
+  t1.textContent = n.label; g.appendChild(t1);
+  const t2 = el("text", {x:n.x + NW/2, y:n.y + 34, "text-anchor":"middle", class:"sub"});
+  t2.textContent = n.sub; g.appendChild(t2);
+  g.addEventListener("click", () => select(n.id));
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ")
+    { e.preventDefault(); select(n.id); } });
+  svg.appendChild(g);
+  nodeEls[n.id] = g;
+});
+
+// ---- selection ----------------------------------------------------------
+const panel = document.getElementById("panel");
+const KIND_NAME = {data:"input / data", stage:"pipeline stage", result:"result",
+                   decision:"decision", dead:"superseded", open:"open question"};
+let current = null;
+
+function select(id) {
+  if (current === id) { clear(); return; }
+  current = id;
+  const n = byId[id];
+  const near = new Set([id]);
+  EDGES.forEach(([a, b]) => { if (a === id) near.add(b); if (b === id) near.add(a); });
+
+  NODES.forEach(m => {
+    nodeEls[m.id].classList.toggle("sel", m.id === id);
+    nodeEls[m.id].classList.toggle("dim", !near.has(m.id));
+  });
+  edgeEls.forEach(e => {
+    const on = e.a === id || e.b === id;
+    e.parts.forEach(p => p.classList.toggle("dim", !on));
+  });
+
+  panel.innerHTML =
+    `<h2>${n.label}</h2><div class="kind">${KIND_NAME[n.kind]} &middot; ${COLS[n.col]}</div>`
+    + n.body
+    + (n.files && n.files.length
+        ? `<div class="files">${n.files.map(f => `<div>${f}</div>`).join("")}</div>` : "");
+  panel.scrollTop = 0;
+}
+
+function clear() {
+  current = null;
+  NODES.forEach(m => { nodeEls[m.id].classList.remove("sel", "dim"); });
+  edgeEls.forEach(e => e.parts.forEach(p => p.classList.remove("dim")));
+  panel.innerHTML =
+    `<h2>Start anywhere</h2><div class="kind">nothing selected</div>
+     <p class="hint">Click a node to see what it rests on and what it cost. Selecting one dims
+     everything it does not touch, so you can read a single chain of dependency at a time.</p>
+     <p class="hint">Three nodes carry most of the weight right now: <strong>v1 analysis</strong>
+     (what went wrong and why), <strong>panel6 conservation</strong> (the finding that reframes
+     the project), and <strong>What does ‘broad’ mean?</strong> (the question the staged run
+     decides).</p>`;
+}
+
+svg.addEventListener("click", e => { if (e.target === svg) clear(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") clear(); });
+clear();
+</script>
+</body>
+</html>
