@@ -1,0 +1,8 @@
+# AF3 run artifacts (JSONs are regenerable from scripts/emit_antigen_jsons.py + the panel FASTA;
+# outputs are structures and live on /tgen_labs per the project contract)
+05_af3/
+logs/
+
+# ...but the small scored table travels home
+!06_metrics/
+!06_metrics/*.csv
