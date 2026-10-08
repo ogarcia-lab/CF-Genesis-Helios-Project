@@ -18,3 +18,23 @@ command so anyone (or Claude Code) can reproduce it.
     `VMDDIR=/Applications/VMD.app/Contents/vmd2/lib`, plus `TCL_LIBRARY=$VMDDIR/scripts/tcl`,
     `STRIDE_BIN=$VMDDIR/stride_MACOSXARM64`, `TACHYON_BIN=$VMDDIR/tachyon_MACOSXARM64`, then run
     `$VMDDIR/vmd_MACOSXARM64`.
+
+## af3_callouts38 structure figures (2026-10-08)
+
+Both from `pfemp1/af3_callouts38/viz/render_all.sh`. Inputs are AF3 outputs, which live on
+`/tgen_labs` and are not in git — stage them locally first (see that script's header), then:
+
+```bash
+cd pfemp1/af3_callouts38/viz
+IN_DIR=~/Desktop/projects/minibinder/_inbox/callouts38 \
+OUT_DIR=~/Desktop/projects/minibinder/_inbox/callouts38/figures \
+./render_all.sh
+```
+
+- **`plddt_3panel.png`** — DP4_14487 / DP4_18945 / DP4_25800 complexes coloured by per-residue AF3
+  confidence (BWR scale fixed 0–100; blue low, red high). Records why the run needs redoing: the
+  103-aa binders are confidently folded (pLDDT 87–88) while the 252-aa CIDRα1.4 antigen is not
+  (median 36–40, with 201–234 of 252 residues below 50).
+- **`callouts38_monomers.png` / `.pdf`** — contact sheet of all 38 designs, chain B of the on-target
+  fold, coloured by secondary structure, grouped by assay status and sorted by on-target ipTM.
+  Labels carry ipTM, core-hotspot contacts and binder pLDDT.
