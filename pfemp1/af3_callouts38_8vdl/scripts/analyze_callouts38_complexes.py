@@ -425,13 +425,13 @@ def write_markdown_report(
     lines.extend(
         [
             "",
-            "## Top Ranked Complexes",
+            "## All Ranked Complexes",
             "",
             "| Rank | Design | Status | Class | ipTM | Rank score | Mean iPAE | Min hotspot PAE | Triad (0-3) | Win 651-670 | C7 epi (13) | Fab C7 clashes (<2.5A) | Chain A pLDDT | EB RMSD (A) | Pose med RMSD (A) |",
             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
     )
-    for idx, r in enumerate(present_rows[:20], 1):
+    for idx, r in enumerate(present_rows, 1):
         lines.append(
             f"| {idx} | `{r['design_id']}` | `{r['status']}` | `{r['binding_site_class']}` | "
             f"{r['iptm']} | {r['ranking_score']} | {r['mean_ipae']} | {r['min_hotspot_pae']} | "
