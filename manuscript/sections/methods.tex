@@ -185,6 +185,26 @@ Contact cutoff 4.5\,\AA{} heavy-atom (\texttt{hotspot\_contact\_screen.py} defau
 explicitly because it carries the scientific weight); per-position distances are stored so it can be
 changed post-hoc.
 
+\paragraph{MSA-backed two-stage AF3 protocol against 8VDL CIDR$\alpha$1.4 (superseding single-sequence Chain~A).}
+Running \texttt{--norun\_data\_pipeline} with single-sequence alignments on both chains folds the
+103-aa de novo minibinders cleanly (median pLDDT 84) while collapsing the natural 252-aa
+CIDR$\alpha$1.4 domain to median pLDDT 36--40 (\texttt{pfemp1/af3\_callouts38/}). In
+\texttt{pfemp1/af3\_callouts38\_8vdl/}, we split AF3 into two stages on Gemini: Stage~3a runs
+\texttt{--norun\_inference} once on CPU (\texttt{-p compute}) for \texttt{cidra1-4-hb3var03-hb3} to
+cache its alignment and pre-cutoff PDB templates (\texttt{4V3D}, \texttt{4V3E}, \texttt{3C64},
+\texttt{5LGD}; local PDB mirror cutoff \texttt{2022-09-28}) and gates on standalone Chain~A GPU
+folding against crystal \texttt{8VDL} Chain~C (EB/EBS 648--678 median pLDDT $\ge 75$ and C$\alpha$
+RMSD $\le 2.0$\,\AA; measured 96.6 and 1.22\,\AA). Stage~3b injects the cached Chain~A MSA and
+templates into each paired complex while keeping Chain~B MSA-free (\texttt{unpairedMsa: ""},
+\texttt{pairedMsa: ""}, \texttt{templates: []}) and runs \texttt{--norun\_data\_pipeline} across 3
+model seeds $\times$ 5 diffusion samples on \texttt{gpu-a100} (\texttt{--array=1-4\%4},
+\texttt{--no-requeue}, node-local \texttt{/tmp} staging). To classify 3D binding modes across
+independent de novo scaffolds without residue-index alignment, \texttt{scripts/cluster\_binding\_modes.py}
+superposes every complex onto crystal \texttt{8VDL} Chain~C (EB/EBS 648--678) and diagonalizes both
+the double-centered $38\times 38$ symmetric nearest-neighbor Chain~B C$\alpha$ distance matrix (3D
+spatial MDS) and the $38\times 252$ smooth antigen contact-switching matrix
+$[1 + (d_{\min}/5.0\,\textnormal{\AA})^4]^{-1}$ (contact-footprint PCA).
+
 \subsection{Redundancy clustering of the designs}
 \label{sec:cluster}
 Minibinders are cheap to generate and expensive to synthesize, so before the wet step we collapse
@@ -230,7 +250,14 @@ structural fast path.
 VMD scripts in \texttt{bindcraft\_8vdl\_example/} align all designs on the target CA atoms, recenter
 on the epitope residues, and render a cycling overlay (\texttt{view\_minibinders.tcl} $\rightarrow$
 \texttt{minibinders.gif}); \texttt{view\_one\_epitope.tcl} shows a single design. GIF assembly uses
-ImageMagick (\texttt{magick}/\texttt{convert}).
+ImageMagick (\texttt{magick}/\texttt{convert}). For the 38 MSA-backed AF3 callout complexes in
+\texttt{pfemp1/af3\_callouts38\_8vdl/}, \texttt{scripts/prep\_vmd\_complex.py} superposes AF3 CIFs
+onto crystal \texttt{8VDL} Chain~C (EB/EBS 648--678), \texttt{viz/view\_complex.tcl} opens an
+interactive VMD session with crystal Fab~C7 overlay toggled off, and
+\texttt{viz/render\_all38\_scenes.tcl} $+$ \texttt{viz/build\_callouts38\_pdf.py} ray-trace all 38
+interfaces with Tachyon and compile the grouped 11-page supplement
+\texttt{06\_metrics/callouts38\_8vdl\_complex\_panels.pdf} (gitignored at 32~MB; scripts and tables
+committed).
 
 \subsection{Compute and provenance}
 \label{sec:compute}

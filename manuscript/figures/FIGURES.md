@@ -38,3 +38,30 @@ OUT_DIR=~/Desktop/projects/minibinder/_inbox/callouts38/figures \
 - **`callouts38_monomers.png` / `.pdf`** — contact sheet of all 38 designs, chain B of the on-target
   fold, coloured by secondary structure, grouped by assay status and sorted by on-target ipTM.
   Labels carry ipTM, core-hotspot contacts and binder pLDDT.
+
+## af3_callouts38_8vdl complex supplement (2026-12-15)
+
+Generated from the MSA-backed AF3 top-ranked complex CIFs synced locally to
+`_inbox/callouts38_8vdl_top_cifs/` (gitignored). Run from `pfemp1/af3_callouts38_8vdl/`:
+
+```bash
+python3 scripts/prep_vmd_complex.py --all \
+    --cif_dir ../../_inbox/callouts38_8vdl_top_cifs \
+    --out_dir ../../_inbox/callouts38_8vdl_vmd/aligned_pdbs
+
+python3 scripts/cluster_binding_modes.py
+
+VMDDIR=/Applications/VMD.app/Contents/vmd2/lib \
+STRIDE_BIN=/Applications/VMD.app/Contents/vmd2/lib/stride_MACOSXARM64 \
+/Applications/VMD.app/Contents/vmd2/lib/vmd_MACOSXARM64 \
+    -dispdev text -e viz/render_all38_scenes.tcl \
+    -args ../../_inbox/callouts38_8vdl_vmd/aligned_pdbs ../../_inbox/callouts38_8vdl_vmd/scenes_38 0.068
+
+python3 viz/build_callouts38_pdf.py
+```
+
+- **`06_metrics/callouts38_8vdl_complex_panels.pdf`** (11 pages, gitignored at 32 MB): Page 1 vector
+  plots (`ipTM` vs. hotspot PAE, `8VDL`-frame 3D spatial `MDS1` vs. `MDS2`, seriated `38x38` spatial
+  RMSD matrix) and PepSeq category summary; Page 2 complete 38-complex table; Pages 3 to 11 zoomed
+  interface renders (`1600x1080`, `AA=8`) grouped into `Mode I-A` flap-bridging (`n=19`), `Mode I-B`
+  groove-centered (`n=13`), `Group II` partial/multi-modal (`n=4`), and `Group III` unconverged (`n=2`).

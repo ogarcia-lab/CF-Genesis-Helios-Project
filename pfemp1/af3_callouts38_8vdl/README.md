@@ -17,7 +17,7 @@ We use the 252-residue `cidra1-4-hb3var03-hb3` sequence from `pfemp1/data/varian
 
 ## Template Strategy
 
-Crystal structure `8VDL` was released on October 9, 2024 (`REVDAT 1` in `pfemp1/data/8VDL.pdb`), which falls after AF3's standard template cutoff date of September 30, 2021. As a result, AF3's default `--norun_inference` data pipeline will not match `8VDL` itself unless the local Gemini database carries a post-2024 mirror and cutoff override, though pre-cutoff CIDRalpha1 structures such as `4V3D` remain available. We run Stage 3a with AF3's standard MSA search and default pre-cutoff template selection first rather than forcing a custom template, because `8VDL` Chain C is Fab-bound and missing 176 of 252 domain residues. Before submitting Stage 3b, Stage 3a folds the lone antigen and evaluates the EB/EBS motif against `8VDL` (`median pLDDT >= 75` and `CA-RMSD <= 2.0 A`). If Stage 3a fails that gate, we will inject a cleaned `8VDL` Chain C mmCIF template (with Fab chains H/L, Zn ions, waters, and the Strep-tag removed) before folding the complexes.
+Crystal structure `8VDL` was released on October 9, 2024 (`REVDAT 1` in `pfemp1/data/8VDL.pdb`), which falls after Gemini's local AF3 PDB mirror cutoff of September 28, 2022 (`pdb_2022_09_28_mmcif_files.tar`). As a result, AF3's default `--norun_inference` data pipeline does not include `8VDL` itself, while matching four pre-cutoff CIDRalpha1 structures (`4V3D` and `4V3E` covering 250 residues, plus `3C64` and `5LGD` covering 155 residues). We ran Stage 3a with AF3's standard MSA search (`2,335` unpaired and `2,744` paired sequences) and default pre-cutoff templates rather than forcing a custom `8VDL` template, because `8VDL` Chain C is Fab-bound and missing 176 of 252 domain residues. In Stage 3a fold QC, the lone antigen folded to median Chain A pLDDT `93.5` (`96.6` across `EB/EBS` `648-678`) with `1.41 A` CA-RMSD over all 76 resolved `8VDL` residues and `1.22 A` (`1.16 A` on `651-670`) over the 31-residue `EB/EBS` motif across all 15 seed/diffusion samples, passing the `pLDDT >= 75` and `CA-RMSD <= 2.0 A` gate without a custom `8VDL` template.
 
 ## Directory Layout and Cluster Conventions
 
@@ -32,6 +32,8 @@ All scripts use only the Python 3 standard library so they run identically on ma
 | Stage 3b JSON build | `scripts/build_stage3b_complex_jsons.py` | compute shell or local | Injects cached Chain A MSA/templates and sets Chain B MSA-free |
 | Stage 3b complexes | `hpc/stage3b_complex_array.sbatch` | `gpu-a100`, `--array=1-4%4`, 8 CPUs, 64 GB, 4 h (`ashort`) | Folds all 38 complexes (3 seeds x 5 samples, 10 complexes per task) |
 | Post-run analysis | `scripts/analyze_callouts38_complexes.py` | compute shell or local | Computes QC, interface PAE, hotspot contacts, Fab C7 clashes, and group tables |
+| Binding-mode PCA/MDS | `scripts/cluster_binding_modes.py` | local CPU | Diagonalizes `8VDL`-frame `38x38` spatial CA RMSD and `38x252` contact matrices |
+| VMD alignment & PDF | `scripts/prep_vmd_complex.py`, `viz/build_callouts38_pdf.py` | local macOS (VMD + `tectonic`) | Aligns top CIFs onto `8VDL` Chain C, ray-traces scenes, and compiles supplement PDF |
 
 ## Running on Gemini
 
@@ -69,6 +71,39 @@ Once Stage 3b finishes, run the post-run analysis (either on Gemini or locally a
 python3 scripts/analyze_callouts38_complexes.py \
     --af3_out_dir 05_af3/outputs/complexes \
     --out_dir 06_metrics
+
+python3 scripts/print_summary.py
 ```
 
-This writes `06_metrics/callouts38_af3_summary.csv`, `06_metrics/callouts38_af3_all_samples.csv`, and `06_metrics/callouts38_af3_report.md`.
+This writes `06_metrics/callouts38_af3_summary.csv` (38 rows), `06_metrics/callouts38_af3_all_samples.csv` (570 seed/sample rows), and `06_metrics/callouts38_af3_report.md`.
+
+## Structural Binding-Mode Decomposition and Figure Supplement
+
+To characterize 3D binding geometry across all 38 aligned complexes without assuming residue-index correspondence across independent 103-residue de novo scaffolds, superpose the top-ranked CIFs onto crystal `8VDL` Chain C (`EB/EBS` `648-678`), diagonalize the `8VDL`-frame `38x38` nearest-neighbor CA distance matrix and `38x252` continuous antigen contact-switching matrix, and build the 11-page PDF figure supplement locally:
+
+```bash
+python3 scripts/prep_vmd_complex.py --all \
+    --cif_dir ../../_inbox/callouts38_8vdl_top_cifs \
+    --out_dir ../../_inbox/callouts38_8vdl_vmd/aligned_pdbs
+
+python3 scripts/cluster_binding_modes.py
+
+VMDDIR=/Applications/VMD.app/Contents/vmd2/lib \
+STRIDE_BIN=/Applications/VMD.app/Contents/vmd2/lib/stride_MACOSXARM64 \
+/Applications/VMD.app/Contents/vmd2/lib/vmd_MACOSXARM64 \
+    -dispdev text -e viz/render_all38_scenes.tcl \
+    -args ../../_inbox/callouts38_8vdl_vmd/aligned_pdbs ../../_inbox/callouts38_8vdl_vmd/scenes_38 0.068
+
+python3 viz/build_callouts38_pdf.py
+```
+
+### Summary of Completed Run (`06_metrics/`)
+
+| PepSeq callout group | $n$ | Chain A med pLDDT | EB/EBS RMSD (A) | Med ipTM | Med hotspot PAE (A) | Triad 3/3 (`<4.5 A`) | Converged (15/15) | Mode I-A / I-B |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `breadth_CIDRa1.4+>=3of5` | 18 | 92.5 | 1.21 | 0.91 | 1.1 | 18/18 | 17/18 | 11 / 6 |
+| `topFC_CIDRa1.4` | 10 | 92.8 | 1.20 | 0.92 | 1.1 | 10/10 | 9/10 | 4 / 5 |
+| `topFC_CIDRa1.1` | 10 | 92.1 | 1.24 | 0.84 | 1.9 | 8/10 | 6/10 | 4 / 2 |
+| **All callouts** | **38** | **92.6** | **1.21** | **0.90** | **1.2** | **36/38** | **32/38** | **19 / 13** |
+
+Both matrix decompositions recover the same primary collective coordinate (`r = +0.79` between spatial `MDS1` [`34.8%` variance] and antigen contact `PC1` [`37.1%` variance]). Contact `PC1` tracks engagement of the N-terminal disulfide beta-hairpin flap (`Chain A 1-26`, `HB3VAR03 468-493`, absent from truncated crystal `8VDL`; `r = -0.96`), separating `Mode I-A` flap-bridging poses (`19`) from `Mode I-B` groove-centered poses (`13`, including top PepSeq breadth hit `DP4_14464` at `flap_coord = 0.12`).

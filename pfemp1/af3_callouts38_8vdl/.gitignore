@@ -2,6 +2,7 @@
 05_af3/outputs/
 05_af3/inputs/complexes/
 05_af3/_task_inputs/
+06_metrics/*.pdf
 logs/
 __pycache__/
 *.pyc
