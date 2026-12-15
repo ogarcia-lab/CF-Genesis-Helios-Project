@@ -71,6 +71,7 @@ tmp/
 # local staging, never committed
 _data/
 _inbox/
+/VOICE.md
 
 # ---- John's v2 PepSeq reanalysis package (pfemp1/analysis_v2/): the code + results tables
 #      are small and ARE tracked (they are the provenance of the 613/38/18). The raw input

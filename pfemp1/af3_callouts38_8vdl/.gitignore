@@ -1,0 +1,9 @@
+05_af3/msa/
+05_af3/outputs/
+05_af3/inputs/complexes/
+05_af3/_task_inputs/
+logs/
+__pycache__/
+*.pyc
+*.cif
+*.pdb
