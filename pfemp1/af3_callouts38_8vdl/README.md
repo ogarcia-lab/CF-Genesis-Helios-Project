@@ -21,24 +21,24 @@ Crystal structure `8VDL` was released on October 9, 2024 (`REVDAT 1` in `pfemp1/
 
 ## Directory Layout and Cluster Conventions
 
-All scripts use only the Python 3 standard library so they run identically on macOS and on Gemini without a separate conda environment. All SLURM jobs match Gemini's verified AF3 3.0.1 paths: container `/tgen_labs/altin/alphafold3/containers/alphafold_3.0.1.sif`, weights `/ref_genomes/alphafold/alphafold3/models`, databases `/ref_genomes/alphafold/alphafold3/`, and bind mounts `-B /home,/scratch,/tgen_labs,/ref_genomes`.
+All scripts use only the Python 3 standard library so they run identically on macOS and on Gemini without a separate conda environment. All SLURM jobs include `#SBATCH --no-requeue`, stage temporary inputs and compilation caches on node-local `/tmp`, and match Gemini's verified AF3 3.0.1 paths: container `/tgen_labs/altin/alphafold3/containers/alphafold_3.0.1.sif`, weights `/ref_genomes/alphafold/alphafold3/models`, databases `/ref_genomes/alphafold/alphafold3/`, and bind mounts `-B /home,/scratch,/tgen_labs,/ref_genomes,/tmp`. GPU jobs default to `gpu-a100` (and automatically apply V100 XLA flags if submitted with `-p gpu-v100`).
 
 | Stage | Script or sbatch | Partition / resources | Purpose |
 |---|---|---|---|
 | Input prep (local) | `scripts/prepare_inputs.py` | local CPU | Builds `target_cidra1_4.fasta`, `binders.csv`, and `manifest.csv` |
 | Residue mapping (local) | `scripts/verify_8vdl_mapping.py` | local CPU | Asserts `8VDL` Chain C mapping and writes `inputs/residue_map.json` |
-| Stage 3a MSA | `hpc/stage3a_antigen_msa.sbatch` | `compute`, 16 CPUs, 128 GB, 6 h | Runs `--norun_inference` once for Chain A and checks MSA depth |
-| Stage 3a QC fold | `hpc/stage3a_antigen_fold_qc.sbatch` | `gpu-v100`, 1 GPU, 8 CPUs, 64 GB, 2 h | Folds Chain A alone (3 seeds x 5 samples) and checks pLDDT and RMSD to `8VDL` |
-| Stage 3b JSON build | `scripts/build_stage3b_complex_jsons.py` | Gemini login or CPU | Injects cached Chain A MSA/templates and sets Chain B MSA-free |
-| Stage 3b complexes | `hpc/stage3b_complex_array.sbatch` | `gpu-v100`, `--array=1-4`, 8 CPUs, 64 GB, 4 h | Folds all 38 complexes (3 seeds x 5 samples, 10 complexes per task) |
-| Post-run analysis | `scripts/analyze_callouts38_complexes.py` | local or Gemini CPU | Computes QC, interface PAE, hotspot contacts, Fab C7 clashes, and group tables |
+| Stage 3a MSA | `hpc/stage3a_antigen_msa.sbatch` | `compute`, 16 CPUs, 128 GB, 6 h (`cshort`) | Runs `--norun_inference` once for Chain A and checks MSA depth |
+| Stage 3a QC fold | `hpc/stage3a_antigen_fold_qc.sbatch` | `gpu-a100`, 1 GPU, 8 CPUs, 64 GB, 2 h (`axshort`) | Folds Chain A alone (3 seeds x 5 samples) and checks pLDDT and RMSD to `8VDL` |
+| Stage 3b JSON build | `scripts/build_stage3b_complex_jsons.py` | compute shell or local | Injects cached Chain A MSA/templates and sets Chain B MSA-free |
+| Stage 3b complexes | `hpc/stage3b_complex_array.sbatch` | `gpu-a100`, `--array=1-4%4`, 8 CPUs, 64 GB, 4 h (`ashort`) | Folds all 38 complexes (3 seeds x 5 samples, 10 complexes per task) |
+| Post-run analysis | `scripts/analyze_callouts38_complexes.py` | compute shell or local | Computes QC, interface PAE, hotspot contacts, Fab C7 clashes, and group tables |
 
 ## Running on Gemini
 
-Pull the staged directory on Gemini, submit Stage 3a, wait for the antigen QC gate to pass, and then build and submit Stage 3b:
+Sync the repository on Gemini, submit Stage 3a, wait for the antigen QC gate to pass, and then build and submit Stage 3b:
 
 ```bash
-git pull
+git fetch origin main && git merge --ff-only origin/main
 cd pfemp1/af3_callouts38_8vdl
 mkdir -p logs
 
@@ -49,7 +49,7 @@ sbatch hpc/stage3a_antigen_msa.sbatch $(pwd)
 sbatch hpc/stage3a_antigen_fold_qc.sbatch $(pwd)
 ```
 
-Verify in `logs/stage3a_foldqc_*.out` that `QC GATE: PASS` is printed before proceeding to Stage 3b:
+To inspect live GPU utilization on a running job, run `srun --jobid=<id> --overlap --cpu-bind=none --ntasks=1 nvidia-smi`. Verify in `logs/stage3a_foldqc_*.out` that `QC GATE: PASS` is printed before proceeding to Stage 3b:
 
 ```bash
 # Stage 3b: build the 38 paired complex JSONs (Chain A cached, Chain B MSA-free) and validate

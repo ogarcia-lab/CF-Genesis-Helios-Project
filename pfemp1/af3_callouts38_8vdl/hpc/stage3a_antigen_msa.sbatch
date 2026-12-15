@@ -4,11 +4,13 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=128G
 #SBATCH -t 6:00:00
+#SBATCH --no-requeue
 #SBATCH -o logs/stage3a_msa_%j.out
 #SBATCH -e logs/stage3a_msa_%j.err
 
 # Stage 3a (CPU): Run AlphaFold3 data pipeline once (--norun_inference) for HB3VAR03 CIDRalpha1.4.
 # Generates cached unpairedMsa, pairedMsa, and pre-cutoff PDB templates for Chain A.
+# Runs on `compute` (<= 8h -> cshort) so GPUs are never held idle during MSA/template search.
 #
 # Usage (from pfemp1/af3_callouts38_8vdl):
 #   mkdir -p logs
@@ -27,10 +29,14 @@ DB_DIR="${DB_DIR:-/ref_genomes/alphafold/alphafold3/}"
 
 IN_DIR="${RUN_DIR}/05_af3/inputs/antigen"
 OUT_DIR="${RUN_DIR}/05_af3/msa"
-mkdir -p "${OUT_DIR}" "${RUN_DIR}/logs"
+WORK_TMP="/tmp/af3_c38_msa_${SLURM_JOB_ID:-$$}"
+mkdir -p "${OUT_DIR}" "${RUN_DIR}/logs" "${WORK_TMP}"
+trap 'rm -rf "${WORK_TMP}"' EXIT
+export TMPDIR="${WORK_TMP}"
+export SINGULARITYENV_TMPDIR="${WORK_TMP}"
 
-echo "HOST=$(hostname)  CPUS=${SLURM_CPUS_PER_TASK:-?}"
-echo "IN=${IN_DIR}  OUT=${OUT_DIR}"
+echo "HOST=$(hostname)  PARTITION=${SLURM_JOB_PARTITION:-?}  CPUS=${SLURM_CPUS_PER_TASK:-?}"
+echo "IN=${IN_DIR}  OUT=${OUT_DIR}  TMPDIR=${TMPDIR}"
 echo "DB_DIR=${DB_DIR}"
 ls -ld "${DB_DIR}"/* 2>/dev/null || true
 if [[ -d "${DB_DIR}/mmcif_files" ]]; then
@@ -45,7 +51,7 @@ ls "${IN_DIR}"/*.json >/dev/null 2>&1 || {
 
 date
 singularity exec \
-    -B /home,/scratch,/tgen_labs,/ref_genomes \
+    -B /home,/scratch,/tgen_labs,/ref_genomes,/tmp \
     "${SIF}" \
     python /app/alphafold/run_alphafold.py \
         --input_dir    "${IN_DIR}" \
