@@ -1,0 +1,3 @@
+sys_id,start_state,af3_cif_rel,notes
+hb3var03_1_719__apo_closed,closed,../pilot5_20ns/af3_native/05_af3/outputs/complex/dp4-15715__hb3var03-1-719/seed-3_sample-0/model.cif,Closed headgroup (1.86 A RMSD to 8C3Y; CA F655-E666 = 15.7 A; Chain B stripped)
+hb3var03_1_719__apo_open,open,../pilot5_20ns/af3_native/05_af3/outputs/complex/dp4-15715__hb3var03-1-719/seed-1_sample-0/model.cif,Open headgroup (1.19 A EB/EBS RMSD to 8VDL; CA F655-E666 = 8.6 A; Chain B stripped)
