@@ -57,28 +57,40 @@ run_gmx pdb2gmx \
     -water tip3p \
     -ignh
 
-# Verify Chain B stays reduced (0 disulfides) and report exact Chain A CYX/CYS2 count.
+# Verify Chain B stays reduced (0 disulfides) and report exact Chain A SG-SG disulfide bonds.
 python3 - "${PREP_DIR}" <<'PY'
 import re, sys
 from pathlib import Path
 top_dir = Path(sys.argv[1])
 if "[ intermolecular_interactions ]" in (top_dir / "topol.top").read_text():
     raise SystemExit("Unexpected intermolecular disulfide in topol.top")
-def cys2(p):
-    res = set(); in_atoms = False
+def ss_pairs(p):
+    sg_to_res = {}
+    pairs = set()
+    sec = ""
     for raw in p.read_text().splitlines():
         s = raw.split(";", 1)[0].strip()
         if not s: continue
-        if s.startswith("["): in_atoms = bool(re.match(r"^\[\s*atoms\s*\]$", s)); continue
-        if in_atoms:
-            ps = s.split()
-            if len(ps) >= 5 and ps[3] in ("CYS2", "CYX"): res.add(int(ps[2]))
-    return sorted(res)
-a_cys2 = cys2(top_dir / "topol_Protein_chain_A.itp")
-b_cys2 = cys2(top_dir / "topol_Protein_chain_B.itp")
-if b_cys2:
-    raise SystemExit(f"Chain B must have 0 disulfides, found {b_cys2}")
-print(f"Verified native disulfides: Chain A = {len(a_cys2)//2} pairs ({a_cys2}), Chain B = 0")
+        m = re.match(r"^\[\s*([^\]]+?)\s*\]$", s)
+        if m:
+            sec = m.group(1).strip().lower()
+            continue
+        ps = s.split()
+        if sec == "atoms" and len(ps) >= 5 and ps[4] == "SG":
+            sg_to_res[int(ps[0])] = int(ps[2])
+        elif sec == "bonds" and len(ps) >= 2:
+            a1, a2 = int(ps[0]), int(ps[1])
+            if a1 in sg_to_res and a2 in sg_to_res:
+                r1, r2 = sg_to_res[a1], sg_to_res[a2]
+                pairs.add((min(r1, r2), max(r1, r2)))
+    return sorted(pairs)
+a_ss = ss_pairs(top_dir / "topol_Protein_chain_A.itp")
+b_ss = ss_pairs(top_dir / "topol_Protein_chain_B.itp")
+if len(a_ss) < 5:
+    raise SystemExit(f"Expected >= 5 Chain A disulfides, found {a_ss}")
+if b_ss:
+    raise SystemExit(f"Chain B must have 0 disulfides, found {b_ss}")
+print(f"Verified native disulfides: Chain A = {len(a_ss)} SG-SG bonds {a_ss}, Chain B = 0")
 PY
 
 run_gmx editconf -f complex.gro -o box.gro -c -d 1.2 -bt dodecahedron

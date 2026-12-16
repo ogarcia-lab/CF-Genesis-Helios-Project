@@ -399,34 +399,42 @@ def verify_topology_dir(top_dir: Path, expected_chain_a_disulfides: int) -> None
     if not itp_a.exists() or not itp_b.exists():
         raise SystemExit(f"Expected two-chain .itp files in {top_dir} (check TER separation)")
 
-    def _cys2_residues(itp_path: Path) -> list[int]:
-        resids: set[int] = set()
-        in_atoms = False
+    def _disulfide_pairs(itp_path: Path) -> list[tuple[int, int]]:
+        sg_atom_to_resid: dict[int, int] = {}
+        pairs: set[tuple[int, int]] = set()
+        section = ""
         for raw in itp_path.read_text().splitlines():
             line = raw.split(";", 1)[0].strip()
             if not line:
                 continue
-            if line.startswith("["):
-                in_atoms = bool(re.match(r"^\[\s*atoms\s*\]$", line))
+            m = re.match(r"^\[\s*([^\]]+?)\s*\]$", line)
+            if m:
+                section = m.group(1).strip().lower()
                 continue
-            if in_atoms:
-                parts = line.split()
-                if len(parts) >= 5 and parts[3] in ("CYS2", "CYX"):
-                    resids.add(int(parts[2]))
-        return sorted(resids)
+            parts = line.split()
+            if section == "atoms" and len(parts) >= 5 and parts[4] == "SG":
+                sg_atom_to_resid[int(parts[0])] = int(parts[2])
+            elif section == "bonds" and len(parts) >= 2:
+                a1 = int(parts[0])
+                a2 = int(parts[1])
+                if a1 in sg_atom_to_resid and a2 in sg_atom_to_resid:
+                    r1 = sg_atom_to_resid[a1]
+                    r2 = sg_atom_to_resid[a2]
+                    pairs.add((min(r1, r2), max(r1, r2)))
+        return sorted(pairs)
 
-    cys2_a = _cys2_residues(itp_a)
-    cys2_b = _cys2_residues(itp_b)
-    if len(cys2_a) != 2 * expected_chain_a_disulfides:
+    ss_pairs_a = _disulfide_pairs(itp_a)
+    ss_pairs_b = _disulfide_pairs(itp_b)
+    if len(ss_pairs_a) != expected_chain_a_disulfides:
         raise SystemExit(
-            f"Chain A CYX/CYS2 count mismatch in {itp_a}: found {len(cys2_a)} residues {cys2_a}, "
-            f"expected {2 * expected_chain_a_disulfides}"
+            f"Chain A SG-SG disulfide count mismatch in {itp_a}: found {len(ss_pairs_a)} pairs {ss_pairs_a}, "
+            f"expected {expected_chain_a_disulfides}"
         )
-    if cys2_b:
-        raise SystemExit(f"Chain B must have 0 disulfides in {itp_b}, found CYX/CYS2 at {cys2_b}")
+    if ss_pairs_b:
+        raise SystemExit(f"Chain B must have 0 disulfides in {itp_b}, found SG-SG pairs {ss_pairs_b}")
     print(
-        f"Verified GROMACS disulfides in {top_dir}: Chain A = {len(cys2_a)//2} disulfides "
-        f"({cys2_a}), Chain B = 0 disulfides"
+        f"Verified GROMACS disulfides in {top_dir}: Chain A = {len(ss_pairs_a)} SG-SG bonds "
+        f"{ss_pairs_a}, Chain B = 0 disulfides"
     )
 
 
