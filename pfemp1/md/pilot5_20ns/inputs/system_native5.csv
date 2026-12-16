@@ -1,0 +1,2 @@
+sys_id,design_id,pred_id,af3_cif_rel,antigen_construct,hb3_offset,binder_len,antigen_len,callout_group,disulfide_mode
+DP4_15715__hb3var03_native_1_719,DP4_15715,dp4-15715__hb3var03-1-719,af3_native/05_af3/outputs/complex/dp4-15715__hb3var03-1-719/dp4-15715__hb3var03-1-719_model.cif,hb3var03_1_719,0,103,719,topFC_CIDRa1.4,native

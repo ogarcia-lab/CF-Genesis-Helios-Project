@@ -1,0 +1,15 @@
+# Large MD trajectories, coordinates, topologies, and AF3 outputs stay on /tgen_labs, never in git.
+*/00-prep/
+*/01-em+equi/
+*/02-MD/
+af3_native/05_af3/
+logs/
+*.xtc
+*.trr
+*.edr
+*.tpr
+*.cpt
+*.gro
+*.log
+*.cif
+__pycache__/

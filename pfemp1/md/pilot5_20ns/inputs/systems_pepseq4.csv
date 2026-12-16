@@ -1,0 +1,5 @@
+sys_id,design_id,pred_id,af3_cif_rel,antigen_construct,hb3_offset,binder_len,antigen_len,callout_group,disulfide_mode
+DP4_15715__cidra1_4_pepseq_468_719,DP4_15715,dp4-15715__cidra1-4-hb3var03-hb3,../../af3_callouts38_8vdl/05_af3/outputs/complexes/dp4-15715__cidra1-4-hb3var03-hb3/dp4-15715__cidra1-4-hb3var03-hb3_model.cif,hb3var03_468_719,467,103,252,topFC_CIDRa1.4,pepseq
+DP4_14464__cidra1_4_pepseq_468_719,DP4_14464,dp4-14464__cidra1-4-hb3var03-hb3,../../af3_callouts38_8vdl/05_af3/outputs/complexes/dp4-14464__cidra1-4-hb3var03-hb3/dp4-14464__cidra1-4-hb3var03-hb3_model.cif,hb3var03_468_719,467,103,252,breadth_CIDRa1.4+>=3of5,pepseq
+DP4_15527__cidra1_4_pepseq_468_719,DP4_15527,dp4-15527__cidra1-4-hb3var03-hb3,../../af3_callouts38_8vdl/05_af3/outputs/complexes/dp4-15527__cidra1-4-hb3var03-hb3/dp4-15527__cidra1-4-hb3var03-hb3_model.cif,hb3var03_468_719,467,103,252,breadth_CIDRa1.4+>=3of5,pepseq
+DP4_14487__cidra1_4_pepseq_468_719,DP4_14487,dp4-14487__cidra1-4-hb3var03-hb3,../../af3_callouts38_8vdl/05_af3/outputs/complexes/dp4-14487__cidra1-4-hb3var03-hb3/dp4-14487__cidra1-4-hb3var03-hb3_model.cif,hb3var03_468_719,467,103,252,topFC_CIDRa1.4,pepseq
