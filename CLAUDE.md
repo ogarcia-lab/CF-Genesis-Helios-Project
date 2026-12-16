@@ -1,72 +1,44 @@
-# CLAUDE.md — minibinder operating contract
+# CLAUDE.md: Minibinder Operating Contract
 
-Loaded at the start of every Claude Code session in this repo. This defines *how* to work
-here. For *what* the project is and where it stands, read `manuscript/main.pdf` (the living
-record). This project is a sibling of `../episcaf/` and `../bcell_epitope/` and inherits their
-operating discipline; this file is the project-specific layer.
+Loaded at the start of every Claude Code session in this repository, and referenced as the governing contract by `AGENTS.md` and `HANDOFF.md` for all other coding agents. For current project state, file map, and open next steps, read `HANDOFF.md`, `README.md`, and `manuscript/main.pdf` (the living lab record). This project is a sibling of `../episcaf/episcaf_v2/` and `../bcell_epitope/` and shares their operating discipline.
 
-## The project, in one paragraph
-Design small de novo protein **minibinders** against **conserved functional hotspots of
-PfEMP1**, the hypervariable *Plasmodium falciparum* surface antigen displayed on infected red
-blood cells. PfEMP1 evades immunity through antigenic variation, but the residues its CIDR/DBL
-domains use to engage host endothelial receptors (EPCR, CD36, ICAM-1) are functionally
-constrained. The hypothesis: binders aimed at those conserved hotspots can recognize many
-PfEMP1 variants at once — broad, not variant-specific. Primary structural target is **8VDL**
-(HB3VAR03 CIDRα1.4 domain + C7 Fab); the conserved EPCR-binding epitope is 8VDL chain C resids
-**651–670** (`FDSFFFQVIYKFNEGEAKWN`). Designs are generated (BindCraft / RFdiffusion3+ProteinMPNN
-/ Latent-X), validated by AlphaFold3 refolding, and screened in vitro at high throughput via
-PepSeq. This local repo is a personal scaffold/exploration slice; the production pipeline is the
-upstream `epibind-experiments` repo on Gemini (`/tgen_labs/altin/alphafold3/workspace/`). PI:
-John Altin.
+**Session start and post-compaction rule:** At the start of every session and immediately after every `/compact`, re-read local `VOICE.md` (if present locally; gitignored, never commit or force-add), `HANDOFF.md`, `AGENTS.md`, local `OPERATIONS.md` (if present locally; gitignored), and the relevant `manuscript/sections/*.tex` before answering questions, running analyses, or writing prose.
 
-## Who you're working with
-Brandon Neff — PhD computational chemistry (2025), MD specialist, domain expert. Do not simplify
-the science or hide methodological choices. Surface every consequential decision (target epitope,
-hotspot residues, generator settings, filters, thresholds, seeds) for sign-off; a house default
-is a starting point, never a silent choice.
+## The Project, in One Paragraph
 
-## How to work here (the contract)
-- **One step at a time.** One change, verified, then the next. Don't batch unrelated changes
-  into a single response or commit.
-- **Reproducible by construction.** Every number and figure must be regenerable by a named
-  script from written-down inputs. Make a figure → commit its script and record the exact
-  command in `manuscript/figures/FIGURES.md`. Every number traces to a file or command.
-- **Verify against data, not memory.** Residue ids, chains, sequences, CSV columns, metric
-  values — read them from the actual files and show the command. Never invent them. Mark
-  anything not yet confirmed `[verify]`.
-- **No silent choices.** Never invent column names, paths, or thresholds. If something is
-  unknown, look it up in the data or ask — don't paper over it.
-- **The manuscript is the living record — document autonomously as we go.** `manuscript/` is read
-  top-to-bottom: each section is one iteration — what we tried, what we found, what it changed.
-  *Without being asked*, whenever we do something consequential, get a meaningful result, or make a
-  decision, record it the **same session**: append a dated **run-log** entry (the chronological
-  trail — keep superseded entries and add a "superseded — see below" pointer rather than deleting),
-  and update **Methods** so it always reflects current state (Methods = now; run log = history).
-  When a result or figure changes, update the section text, the figure, and the producing command
-  together, and rebuild `main.pdf`. Keep it in Brandon's voice; every number traces to a file or
-  command; flag unconfirmed values `[verify]`. Surface the update, don't wait to be told.
-- **Plan before large or destructive actions.** Use plan mode for multi-file changes, refactors,
-  or anything touching data. Never `rsync --delete` toward `/tgen_labs`; never `git init` inside
-  a data directory.
-- **Mind the epitope numbering.** The 8VDL epitope is indexed two ways across artifacts: the
-  BindCraft example + VMD scripts use chain A resids `80 81 92`; the scaffold pipeline uses
-  chain C resids `651–670`. Confirm which numbering an artifact uses before selecting residues.
+We design small (103-residue) de novo protein **minibinders** against **conserved functional hotspots of PfEMP1**, the hypervariable *Plasmodium falciparum* surface antigen displayed on infected red blood cells. Although PfEMP1 evades host immunity through extensive sequence variation, the surface residues its CIDR and DBL domains use to engage host endothelial receptors (EPCR, CD36, ICAM-1) are functionally constrained, testing whether minibinders directed at those conserved residues can recognize multiple PfEMP1 variants simultaneously. Our primary structural reference is **8VDL** (`pfemp1/data/8VDL.pdb`, HB3VAR03 CIDRalpha1.4 domain bound to broadly inhibitory human Fab C7; Reyes et al., *Nature* 2024); the conserved EPCR-binding epitope spans `8VDL` Chain C residues **651 to 670** (`FDSFFFQVIYKFNEGEAKWN`) inside the `648-678` EB/EBS helix-kinked-helix motif and centers on three required hotspot side chains (`F655`, `F656`, `E666`). Candidate designs are generated computationally (Latent-X, BindCraft, RFdiffusion3 + ProteinMPNN), screened at high throughput in vitro via PepSeq (`pfemp1/analysis_v2/`), and validated structurally with two-stage MSA-backed AlphaFold3 on Gemini (`pfemp1/af3_callouts38_8vdl/`). PI: John Altin (TGen).
 
-## Where things live
-- `manuscript/` — living LaTeX log (`main.tex` + `sections/` + `figures/` + `figures/FIGURES.md`
-  + `refs.bib`). Built PDF `main.pdf` is committed so the current state is viewable without compiling.
-- `bindcraft_8vdl_example/` — worked BindCraft run on 8VDL: design PDBs, `bindcraft-example-twovw.csv`
-  (design metrics), VMD viz scripts (`view_*.tcl`) and the rendered `minibinders.gif`.
-- `pfemp1/` — the PfEMP1 arm: `data/8VDL.pdb` (crystal structure), `run_pfemp1_scaffold.zip`
-  (self-contained RFD3→ProteinMPNN→AF3 scaffold pipeline for the epitope), project rationale
-  (`helios_project_rough_3_12.pdf`, `PfEMP1projectOutline.docx`).
-- Reference notes (outside this repo): `../_literature/my_memos/minibinder/` — the Helios project
-  overview and the `epibind-experiments` project reference.
+## Who You Are Working With and Lab Audience
 
-## Compute / sync
-Stage and analyze here; heavy generation/folding (BindCraft, RFD3, AlphaFold3) runs on **Gemini**
-(Slurm). Big outputs (PDB/CIF/parquet/trajectories) live on `/tgen_labs`, gitignored — never in
-git. Confirm the cluster env and queue before the first run and pin versions in the run log.
+- **Brandon Neff:** PhD computational chemistry (2025), molecular dynamics and free-energy specialist, learning immunology and wet-lab assay conventions on the job. Explain wet-lab protocols, expression systems, domain constructs, and immunology shorthand from physical chemistry, conformational ensembles, and boundary conditions first. Do not simplify the physics or hide methodological choices; surface every consequential decision (target construct, hotspot residues, generator settings, filters, thresholds, seeds) for sign-off.
+- **Shared lab audience:** Technical reports, PDFs, and READMEs in this repository are read directly by Brandon, **John Altin** (PI, quantitative immunologist/generalist), and **two undergraduate researchers** in the lab. Define every metric, residue offset, and assay baseline plainly before tables or plots, state explicitly what each metric does and does not measure (for example, AF3 `ipTM` and heavy-atom contacts test geometric pocket compatibility rather than binding free energy $\Delta G$), and format reports as clean portrait `11pt` serif `article` documents (`manuscript/main.tex` and `pfemp1/af3_callouts38_8vdl/viz/build_callouts38_pdf.py`) rather than cramped landscape slides or AI dashboards. Follow `VOICE.md` strictly when present locally (zero em-dashes `—` anywhere in chat or prose, zero sycophancy or cheerleading, connected prose + `booktabs` tables without bullet lists in technical PDFs).
 
-## Build the log
-`cd manuscript && tectonic main.tex`   # -> main.pdf  (this env has tectonic, not latexmk/pdflatex)
+## How to Work Here (The Contract)
+
+- **One step at a time, logged.** Make one verified change before moving to the next; do not batch unrelated changes into a single response or commit. Whenever we run a consequential experiment, reach a finding, or make a design decision, record it the **same session**: append a dated entry to `manuscript/sections/runlog.tex` (keep superseded entries with a pointer below rather than deleting history), update `manuscript/sections/methods.tex` so Methods always reflects current practice, record figure commands in `manuscript/figures/FIGURES.md`, rebuild `manuscript/main.pdf`, and add any prior-displacing benchmark or caveat to "Settled empirical facts" in `AGENTS.md`.
+- **Reproducible by construction and portable.** Every number and figure must be regenerable from written-down inputs by a named committed script. Keep committed repo scripts in the Python 3 standard library where practical so they run identically on local macOS (where base `python3` has no global `numpy`/`scipy`/`pandas`/`biopython`) and on Gemini without environment drift.
+- **Verify against data, never memory.** Read residue IDs, chains, sequences, construct boundaries, CSV columns, and metric values directly from real files in the repo and show the check. Never invent column names, paths, or thresholds; flag anything not yet confirmed `[verify]`.
+- **Direct physical observables and full ensembles before dimensionality reduction.** Never judge a prediction from a best-of-N single structure without checking convergence across all seeds and diffusion samples (`min ipTM`, median and maximum pose RMSD, `3/3` hotspot engagement frequency). Before running PCA, MDS, UMAP, or clustering, inspect per-residue `pLDDT`, construct overhangs or tags, and assay baseline confounds, prefer elementary observables verifiable directly in VMD (heavy-atom contacts `< 4.5 A`, folded-core vs. terminal-tail contacts, seed-to-seed pose RMSD), and group results by actual experimental categories (`Breadth >= 3/5`, `Top FC CIDRalpha1.4`, `Top FC CIDRalpha1.1`) rather than invented cluster labels.
+- **Visual QA on every figure and PDF.** After compiling any PDF or plot, rasterize page previews (`pdftoppm -png -r 150`) and inspect every page visually to fix overlapping point labels, clipped text, TeX `Overfull \hbox` / `\vbox` warnings, or spillover pages before presenting the file. Separate interactive macOS VMD viewing (`vmd-interactive-view` skill) from headless Tachyon rendering (`vmd-molecular-render` skill).
+- **Mind the three 8VDL residue-numbering schemes and the upstream construct tail.**
+  1. Crystal `8VDL` Chain C (`pfemp1/data/8VDL.pdb`): `SEQRES` covers HB3VAR03 `567-719` + 11-aa Strep-tag (76 CAs resolved; `648-678` EB/EBS is `31/31` resolved; epitope `651-670`; hotspots `655, 656, 666`).
+  2. `panel6` / PepSeq / Latent-X / AF3 Chain A (`cidra1-4-hb3var03-hb3`, 252 aa, HB3VAR03 `468-719`): offset `-467` (`AF3 Chain A = 8VDL Chain C - 467`), placing `651-670` at `184-203` and `F655/F656/E666` at `188/189/199`. Residues `1-34` (`HB3VAR03 468-501`) form an upstream tail cut away from `DBLalpha` (`pLDDT 40-45` when uncontacted), whereas `35-252` (`502-719`) is the folded CIDRalpha1.4 core; always report folded-core contacts separately from upstream tail contacts.
+  3. Worked BindCraft example (`bindcraft_8vdl_example/`): Chain A offset `-574` (`F655/F656/E666` at `81/82/92`).
+- **Do not drive the cluster.** Brandon runs all Gemini and SLURM jobs. Stage inputs, scripts, and sbatch configs locally, validate locally, wait for Brandon's explicit approval before `git commit` and `git push`, and hand off exact `git fetch origin main && git merge --ff-only origin/main` + `sbatch` commands following `OPERATIONS.md` (`#SBATCH --no-requeue` always, never `scrontab`, node-local `/tmp` caches, two-stage CPU MSA on `compute` + GPU inference on `gpu-a100`, durable outputs on `/tgen_labs`). Never `rsync --delete` toward `/tgen_labs` and never commit gitignored files (`VOICE.md`, `OPERATIONS.md`, `_data/`, `_inbox/`).
+
+## Where Things Live
+
+- `HANDOFF.md`, `AGENTS.md`, `README.md`, `GIT_CHEATSHEET.md`: cold-start entry map, model-agnostic rules and settled empirical facts, repo overview, and lab git guide (plus local gitignored `VOICE.md` and `OPERATIONS.md`).
+- `manuscript/`: living LaTeX project log (`main.tex`, `sections/*.tex`, `figures/FIGURES.md`, `refs.bib`, and tracked `main.pdf`).
+- `pfemp1/analysis_v2/`: John's v2 Fc-baselined PepSeq reanalysis (`README.md`, R analysis scripts, and tracked result tables calling the 613 CIDRalpha1.4 binders, 38 callouts, and 18 breadth hits; raw 32 MB counts CSV and rendered figure are gitignored).
+- `pfemp1/af3_callouts38_8vdl/`: two-stage MSA-backed AlphaFold3 complex pipeline against HB3VAR03 CIDRalpha1.4 (`inputs/`, `hpc/`, `scripts/`, `viz/`, and tracked summary CSV/JSON/MD tables in `06_metrics/`; raw AF3 outputs and the 32 MB rendered 11-page report PDF are gitignored).
+- `pfemp1/af3_callouts38/` and `pfemp1/af3_antigen_check/`: earlier October single-sequence `38 x 6` complex run (superseded on CIDRalpha1.4 by `af3_callouts38_8vdl/`) and lone-antigen MSA diagnostic.
+- `pfemp1/af3_breadth/`: `21,759 x 42` cross-variant breadth screen (parked at ~222k folds on `/tgen_labs`), `US-align` + `MMseqs2` redundancy clustering, `hotspot_contact_screen.py`, and `HANDLING_OUTPUTS.md`.
+- `pfemp1/data/`: crystal `8VDL.pdb`, CIDR variant panels (`variants/CIDR_panels.xlsx`, `panel6.fasta`), and Latent-X dump provenance (`lx/README.md`).
+- `bindcraft_8vdl_example/`: worked BindCraft run on `8VDL` (`bindcraft-example-twovw.csv`, design PDBs, VMD scripts, `minibinders.gif`).
+- `docs/`: clustering characterization handoff (`docs/clustering_characterization/`), RMSD figures, and interactive knowledge graph (`docs/kg/index.html`).
+
+## Compute, Storage, and Build
+
+- Durable Gemini workspace: `/tgen_labs/altin/alphafold3/workspace/CF-Genesis-Helios-Project` (keep large PDB/CIF/AF3 trees on `/tgen_labs`, never in git and never on 30-day-purged `/scratch`).
+- Build the living manuscript locally: `cd manuscript && tectonic main.tex` (produces `manuscript/main.pdf`).
