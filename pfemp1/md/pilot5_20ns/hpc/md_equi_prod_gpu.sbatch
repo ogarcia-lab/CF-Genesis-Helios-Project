@@ -86,9 +86,10 @@ grep -E "Performance:" "${MD_DIR}/prod.log" || true
 
 # Build an index group on the unique Chain A EB/EBS pocket (residues 181-211 = HB3 648-678)
 # so trjconv centers cleanly on the pocket without splitting Chain A and Chain B across PBC.
-printf "ri 181-211\nname 17 EB_EBS\nq\n" | run_gmx make_ndx -f prod.tpr -o index_pbc.ndx
-printf "EB_EBS\nProtein\n" | run_gmx trjconv -s prod.tpr -f prod.xtc -n index_pbc.ndx -pbc mol -center -ur compact -o prod_protein_pbc.xtc
-printf "Protein\n" | run_gmx trjconv -s prod.tpr -f prod_protein_pbc.xtc -skip 10 -o prod_protein_201f.pdb
+printf "r 181-211\nq\n" | run_gmx make_ndx -f prod.tpr -o index_pbc.ndx
+printf "r_181-211\nProtein\n" | run_gmx trjconv -s prod.tpr -f prod.xtc -n index_pbc.ndx -pbc mol -center -ur compact -o prod_protein_pbc.xtc
+printf "r_181-211\nProtein\n" | run_gmx trjconv -s prod.tpr -f prod.xtc -n index_pbc.ndx -pbc mol -center -ur compact -skip 10 -o prod_protein_201f.pdb
+printf "Protein\n" | run_gmx convert-tpr -s prod.tpr -o prod_protein.tpr
 
 date
 echo "Stage 2 MD + trajectory export complete for ${SYS_ID}"

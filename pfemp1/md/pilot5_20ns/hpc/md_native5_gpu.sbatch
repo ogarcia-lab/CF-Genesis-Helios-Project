@@ -65,9 +65,10 @@ echo "=== Production throughput (${SYS_ID}) ==="
 grep -E "Performance:" "${MD_DIR}/prod.log" || true
 
 # Center on the unique Chain A EB/EBS pocket (HB3VAR03 residues 648-678; Chain B is 1-103).
-printf "ri 648-678\nname 17 EB_EBS\nq\n" | run_gmx make_ndx -f prod.tpr -o index_pbc.ndx
-printf "EB_EBS\nProtein\n" | run_gmx trjconv -s prod.tpr -f prod.xtc -n index_pbc.ndx -pbc mol -center -ur compact -o prod_protein_pbc.xtc
-printf "Protein\n" | run_gmx trjconv -s prod.tpr -f prod_protein_pbc.xtc -skip 10 -o prod_protein_201f.pdb
+printf "r 648-678\nq\n" | run_gmx make_ndx -f prod.tpr -o index_pbc.ndx
+printf "r_648-678\nProtein\n" | run_gmx trjconv -s prod.tpr -f prod.xtc -n index_pbc.ndx -pbc mol -center -ur compact -o prod_protein_pbc.xtc
+printf "r_648-678\nProtein\n" | run_gmx trjconv -s prod.tpr -f prod.xtc -n index_pbc.ndx -pbc mol -center -ur compact -skip 10 -o prod_protein_201f.pdb
+printf "Protein\n" | run_gmx convert-tpr -s prod.tpr -o prod_protein.tpr
 
 date
 echo "System 5 MD + trajectory export complete."

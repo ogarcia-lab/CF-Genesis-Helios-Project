@@ -456,7 +456,7 @@ def main() -> None:
         for msg in logs:
             print(f"  {msg}")
     elif args.cmd == "verify_topol":
-        verify_topology_dir(args.top_dir, args.expected_chain_a_disulfides)
+        verify_topology_dir(args.top_dir, args.expected_chain_a_ss)
 
 
 if __name__ == "__main__":
