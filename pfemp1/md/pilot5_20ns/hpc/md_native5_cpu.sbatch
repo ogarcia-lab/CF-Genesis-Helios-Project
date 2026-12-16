@@ -47,6 +47,7 @@ python3 "${PREP_PY}" prep \
     --mode native
 
 cd "${PREP_DIR}"
+rm -f topol.top topol_*.itp posre*.itp complex.gro box.gro solv.gro prep.gro tmp_ions.tpr \#*
 run_gmx pdb2gmx \
     -f complex_init.pdb \
     -o complex.gro \
@@ -56,7 +57,7 @@ run_gmx pdb2gmx \
     -water tip3p \
     -ignh
 
-# Verify Chain B stays reduced (0 disulfides) and report exact Chain A CYS2 count.
+# Verify Chain B stays reduced (0 disulfides) and report exact Chain A CYX/CYS2 count.
 python3 - "${PREP_DIR}" <<'PY'
 import re, sys
 from pathlib import Path
@@ -71,7 +72,7 @@ def cys2(p):
         if s.startswith("["): in_atoms = bool(re.match(r"^\[\s*atoms\s*\]$", s)); continue
         if in_atoms:
             ps = s.split()
-            if len(ps) >= 5 and ps[3] == "CYS2": res.add(int(ps[2]))
+            if len(ps) >= 5 and ps[3] in ("CYS2", "CYX"): res.add(int(ps[2]))
     return sorted(res)
 a_cys2 = cys2(top_dir / "topol_Protein_chain_A.itp")
 b_cys2 = cys2(top_dir / "topol_Protein_chain_B.itp")

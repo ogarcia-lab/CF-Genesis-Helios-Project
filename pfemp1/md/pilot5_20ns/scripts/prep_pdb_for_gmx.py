@@ -411,7 +411,7 @@ def verify_topology_dir(top_dir: Path, expected_chain_a_disulfides: int) -> None
                 continue
             if in_atoms:
                 parts = line.split()
-                if len(parts) >= 5 and parts[3] == "CYS2":
+                if len(parts) >= 5 and parts[3] in ("CYS2", "CYX"):
                     resids.add(int(parts[2]))
         return sorted(resids)
 
@@ -419,11 +419,11 @@ def verify_topology_dir(top_dir: Path, expected_chain_a_disulfides: int) -> None
     cys2_b = _cys2_residues(itp_b)
     if len(cys2_a) != 2 * expected_chain_a_disulfides:
         raise SystemExit(
-            f"Chain A CYS2 count mismatch in {itp_a}: found {len(cys2_a)} residues {cys2_a}, "
+            f"Chain A CYX/CYS2 count mismatch in {itp_a}: found {len(cys2_a)} residues {cys2_a}, "
             f"expected {2 * expected_chain_a_disulfides}"
         )
     if cys2_b:
-        raise SystemExit(f"Chain B must have 0 disulfides in {itp_b}, found CYS2 at {cys2_b}")
+        raise SystemExit(f"Chain B must have 0 disulfides in {itp_b}, found CYX/CYS2 at {cys2_b}")
     print(
         f"Verified GROMACS disulfides in {top_dir}: Chain A = {len(cys2_a)//2} disulfides "
         f"({cys2_a}), Chain B = 0 disulfides"

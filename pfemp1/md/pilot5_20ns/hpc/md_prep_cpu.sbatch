@@ -68,6 +68,7 @@ python3 "${PREP_PY}" prep \
     --mode "${SS_MODE}"
 
 cd "${PREP_DIR}"
+rm -f topol.top topol_*.itp posre*.itp complex.gro box.gro solv.gro prep.gro tmp_ions.tpr \#*
 run_gmx pdb2gmx \
     -f complex_init.pdb \
     -o complex.gro \
