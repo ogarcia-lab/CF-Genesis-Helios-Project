@@ -39,7 +39,7 @@ OUT_DIR=~/Desktop/projects/minibinder/_inbox/callouts38/figures \
   fold, coloured by secondary structure, grouped by assay status and sorted by on-target ipTM.
   Labels carry ipTM, core-hotspot contacts and binder pLDDT.
 
-## af3_callouts38_8vdl complex supplement (2026-12-15)
+## af3_callouts38_8vdl complex report (2026-12-15)
 
 Generated from the MSA-backed AF3 top-ranked complex CIFs synced locally to
 `_inbox/callouts38_8vdl_top_cifs/` (gitignored). Run from `pfemp1/af3_callouts38_8vdl/`:
@@ -60,8 +60,10 @@ STRIDE_BIN=/Applications/VMD.app/Contents/vmd2/lib/stride_MACOSXARM64 \
 python3 viz/build_callouts38_pdf.py
 ```
 
-- **`06_metrics/callouts38_8vdl_complex_panels.pdf`** (11 pages, gitignored at 32 MB): Page 1 vector
-  plots (`ipTM` vs. hotspot PAE, `8VDL`-frame 3D spatial `MDS1` vs. `MDS2`, seriated `38x38` spatial
-  RMSD matrix) and PepSeq category summary; Page 2 complete 38-complex table; Pages 3 to 11 zoomed
-  interface renders (`1600x1080`, `AA=8`) grouped into `Mode I-A` flap-bridging (`n=19`), `Mode I-B`
-  groove-centered (`n=13`), `Group II` partial/multi-modal (`n=4`), and `Group III` unconverged (`n=2`).
+- **`06_metrics/callouts38_8vdl_complex_panels.pdf`** (11 portrait pages, gitignored at 32 MB):
+  Pages 1 to 3 cover methods, PepSeq callout category comparison (Table 1), top-model `ipTM` vs.
+  triad `PAE` and 15-sample pose convergence (Figure 1), and per-residue antigen `pLDDT` plus
+  folded-core (`502-719`) vs. upstream N-terminal tail (`468-501`) contacts (Figure 2); Page 4 gives
+  the complete 38-complex reference table (Table 2); Pages 5 to 11 show zoomed interface renders
+  (`1600x1080`, `AA=8`, 6 panels per page) grouped by the three PepSeq callout categories
+  (`Breadth >= 3/5`, `Top FC CIDRalpha1.4`, and `Top FC CIDRalpha1.1`).

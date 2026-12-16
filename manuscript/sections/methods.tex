@@ -187,23 +187,24 @@ changed post-hoc.
 
 \paragraph{MSA-backed two-stage AF3 protocol against 8VDL CIDR$\alpha$1.4 (superseding single-sequence Chain~A).}
 Running \texttt{--norun\_data\_pipeline} with single-sequence alignments on both chains folds the
-103-aa de novo minibinders cleanly (median pLDDT 84) while collapsing the natural 252-aa
-CIDR$\alpha$1.4 domain to median pLDDT 36--40 (\texttt{pfemp1/af3\_callouts38/}). In
-\texttt{pfemp1/af3\_callouts38\_8vdl/}, we split AF3 into two stages on Gemini: Stage~3a runs
-\texttt{--norun\_inference} once on CPU (\texttt{-p compute}) for \texttt{cidra1-4-hb3var03-hb3} to
-cache its alignment and pre-cutoff PDB templates (\texttt{4V3D}, \texttt{4V3E}, \texttt{3C64},
-\texttt{5LGD}; local PDB mirror cutoff \texttt{2022-09-28}) and gates on standalone Chain~A GPU
-folding against crystal \texttt{8VDL} Chain~C (EB/EBS 648--678 median pLDDT $\ge 75$ and C$\alpha$
+103-aa de novo minibinders cleanly (median pLDDT 84) while starving the natural 252-aa
+CIDR$\alpha$1.4 domain of evolutionary covariation so that Chain~A collapses to median pLDDT 36 to
+40 (\texttt{pfemp1/\allowbreak af3\_callouts38/}). In \texttt{pfemp1/\allowbreak af3\_callouts38\_8vdl/}, we split AF3 into
+two stages on Gemini: Stage~3a runs \texttt{--norun\_inference} once on CPU (\texttt{-p compute})
+for \texttt{cidra1-4-hb3var03-hb3} to cache its alignment and pre-cutoff PDB templates
+(\texttt{4V3D}, \texttt{4V3E}, \texttt{3C64}, and \texttt{5LGD}; local PDB mirror cutoff
+\texttt{2022-09-28}) and verifies standalone Chain~A GPU folding against crystal \texttt{8VDL}
+Chain~C before launching complexes (requiring EB/EBS 648 to 678 median pLDDT $\ge 75$ and C$\alpha$
 RMSD $\le 2.0$\,\AA; measured 96.6 and 1.22\,\AA). Stage~3b injects the cached Chain~A MSA and
-templates into each paired complex while keeping Chain~B MSA-free (\texttt{unpairedMsa: ""},
+templates into each paired complex while keeping Chain~B alignment-free (\texttt{unpairedMsa: ""},
 \texttt{pairedMsa: ""}, \texttt{templates: []}) and runs \texttt{--norun\_data\_pipeline} across 3
 model seeds $\times$ 5 diffusion samples on \texttt{gpu-a100} (\texttt{--array=1-4\%4},
-\texttt{--no-requeue}, node-local \texttt{/tmp} staging). To classify 3D binding modes across
-independent de novo scaffolds without residue-index alignment, \texttt{scripts/cluster\_binding\_modes.py}
-superposes every complex onto crystal \texttt{8VDL} Chain~C (EB/EBS 648--678) and diagonalizes both
-the double-centered $38\times 38$ symmetric nearest-neighbor Chain~B C$\alpha$ distance matrix (3D
-spatial MDS) and the $38\times 252$ smooth antigen contact-switching matrix
-$[1 + (d_{\min}/5.0\,\textnormal{\AA})^4]^{-1}$ (contact-footprint PCA).
+\texttt{--no-requeue}, node-local \texttt{/tmp} staging). Post-run analysis
+(\texttt{scripts/\allowbreak analyze\_callouts38\_complexes.py} and \texttt{scripts/\allowbreak cluster\_binding\_modes.py})
+superposes all 15 samples per design onto crystal \texttt{8VDL} Chain~C (EB/EBS 648 to 678) to
+measure 15-sample pose convergence and separates heavy-atom contacts ($<4.5$\,\AA) on the folded
+CIDR$\alpha$1.4 core (HB3VAR03 502 to 719) from contacts on the upstream N-terminal construct tail
+(468 to 501).
 
 \subsection{Redundancy clustering of the designs}
 \label{sec:cluster}
@@ -251,13 +252,13 @@ VMD scripts in \texttt{bindcraft\_8vdl\_example/} align all designs on the targe
 on the epitope residues, and render a cycling overlay (\texttt{view\_minibinders.tcl} $\rightarrow$
 \texttt{minibinders.gif}); \texttt{view\_one\_epitope.tcl} shows a single design. GIF assembly uses
 ImageMagick (\texttt{magick}/\texttt{convert}). For the 38 MSA-backed AF3 callout complexes in
-\texttt{pfemp1/af3\_callouts38\_8vdl/}, \texttt{scripts/prep\_vmd\_complex.py} superposes AF3 CIFs
-onto crystal \texttt{8VDL} Chain~C (EB/EBS 648--678), \texttt{viz/view\_complex.tcl} opens an
+\texttt{pfemp1/\allowbreak af3\_callouts38\_8vdl/}, \texttt{scripts/\allowbreak prep\_vmd\_complex.py} superposes AF3 CIFs
+onto crystal \texttt{8VDL} Chain~C (EB/EBS 648 to 678), \texttt{viz/\allowbreak view\_complex.tcl} opens an
 interactive VMD session with crystal Fab~C7 overlay toggled off, and
-\texttt{viz/render\_all38\_scenes.tcl} $+$ \texttt{viz/build\_callouts38\_pdf.py} ray-trace all 38
-interfaces with Tachyon and compile the grouped 11-page supplement
-\texttt{06\_metrics/callouts38\_8vdl\_complex\_panels.pdf} (gitignored at 32~MB; scripts and tables
-committed).
+\texttt{viz/\allowbreak render\_all38\_scenes.tcl} together with \texttt{viz/\allowbreak build\_callouts38\_pdf.py} ray-traces
+all 38 interfaces with Tachyon and compiles the 11-page report
+\texttt{06\_metrics/\allowbreak callouts38\_8vdl\_\allowbreak complex\_panels.pdf} grouped by PepSeq callout category
+(gitignored at 32~MB; scripts and summary CSVs committed).
 
 \subsection{Compute and provenance}
 \label{sec:compute}

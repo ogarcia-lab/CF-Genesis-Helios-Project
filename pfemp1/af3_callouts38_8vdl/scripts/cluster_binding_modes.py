@@ -1,24 +1,21 @@
 #!/usr/bin/env python3
-"""Structural binding-mode characterization of the 38 8VDL-aligned AF3 callout complexes.
+"""Compute 8VDL-frame convergence, per-residue antigen pLDDT, and core vs. N-terminal tail contacts for the 38 callouts.
 
-Because the 38 de novo minibinders have independent 103-residue sequences and chain topologies
-(34 all-alpha helical bundles and 4 alpha/beta mixed scaffolds), naive sequence-indexed CA-RMSD
-conflates internal chain wiring with 3D pocket placement. After superposing every complex onto
-crystal 8VDL Chain C over the 31 resolved CA atoms of the EB/EBS motif (648-678), this script
-characterizes binding geometry in the shared 8VDL coordinate frame using two topology-invariant
-matrix decompositions plus 15-sample ensemble convergence:
+The 252-residue PepSeq target construct (cidra1-4-hb3var03-hb3, HB3VAR03 468-719) includes an
+upstream 34-residue N-terminal tail and PPGD linker (Chain A 1-34, HB3VAR03 468-501) ahead of the
+folded CIDRalpha1.4 helical domain (Chain A 35-252, HB3VAR03 502-719). Rather than mixing two
+dimensionality-reduction coordinates that are dominated by where AlphaFold3 parks that upstream
+tail, this script computes direct physical observables in the crystal 8VDL coordinate frame:
 
-1. Continuous antigen contact-footprint PCA:
-   Builds the 38 x 252 smooth switching matrix S_{i,a} = 1 / (1 + (d_min(B_i, a) / 5.0 A)^4)
-   over all 252 CIDRalpha1.4 residues (HB3VAR03 468-719), mean-centers across designs, and
-   diagonalizes the dual Gram matrix G_S = (1/N) S_c S_c^T via exact Jacobi rotations to extract
-   principal binding-footprint coordinates and antigen residue loadings.
-
-2. Topology-independent 3D spatial backbone MDS:
-   Computes the symmetric 38 x 38 nearest-neighbor (Chamfer) CA root-mean-square distance matrix
-   D_{ij} between Chain B backbones in the fixed 8VDL coordinate frame, double-centers D^{(2)},
-   and diagonalizes B = -1/2 J D^{(2)} J via Jacobi rotations to obtain metric 3D pose coordinates
-   (MDS1, MDS2, MDS3) in Angstroms.
+1. Per-residue Chain A CA pLDDT percentiles (min, Q25, median, Q75, max) across all 38 complexes
+   from HB3VAR03 468 to 719, showing the structural boundary between the low-confidence upstream
+   overhang (468-501) and the folded CIDRalpha1.4 core (502-719).
+2. 15-sample ensemble convergence across 3 seeds x 5 diffusion samples per complex (minimum ipTM,
+   3/3 triad engagement count, median and worst-case Chain B CA pose RMSD after superposing each
+   sample onto the 31-residue EB/EBS pocket 648-678).
+3. Heavy-atom residue contact counts (< 4.5 A) separated cleanly into folded CIDRalpha1.4 domain
+   contacts (Chain A 35-252, HB3VAR03 502-719) versus upstream N-terminal tail contacts
+   (Chain A 1-34, HB3VAR03 468-501).
 
 Outputs:
   - 06_metrics/callouts38_binding_modes.csv
@@ -45,65 +42,27 @@ from struct_utils import (
     parse_pdb_atoms,
 )
 
+STATUS_ORDER = {
+    "breadth_CIDRa1.4+>=3of5": 1,
+    "topFC_CIDRa1.4": 2,
+    "topFC_CIDRa1.1": 3,
+}
 
-def jacobi_eigh(mat: list[list[float]], max_sweeps: int = 120, tol: float = 1e-12) -> tuple[list[float], list[list[float]]]:
-    """Exact symmetric matrix eigendecomposition via cyclic/max-pivot Jacobi rotations.
+NTERM_END_AF3 = 34  # Chain A 1..34 = HB3VAR03 468..501 (upstream tail + KYEPPGD linker)
+CORE_START_AF3 = 35  # Chain A 35..252 = HB3VAR03 502..719 (folded CIDRalpha1.4 domain)
 
-    Returns (eigenvalues_desc, eigenvectors_cols) where eigenvectors_cols[i][k] is component i of eigenvector k.
-    """
-    m = len(mat)
-    a = [row[:] for row in mat]
-    v = [[1.0 if i == j else 0.0 for j in range(m)] for i in range(m)]
 
-    for _ in range(max_sweeps * m):
-        mx = 0.0
-        p, q = 0, 1
-        for i in range(m):
-            row_i = a[i]
-            for j in range(i + 1, m):
-                val = abs(row_i[j])
-                if val > mx:
-                    mx = val
-                    p, q = i, j
-        if mx < tol:
-            break
-
-        apq = a[p][q]
-        if abs(apq) < 1e-15:
-            a[p][q] = a[q][p] = 0.0
-            continue
-
-        diff = a[q][q] - a[p][p]
-        phi = diff / (2.0 * apq)
-        t = (1.0 if phi >= 0.0 else -1.0) / (abs(phi) + math.sqrt(phi * phi + 1.0))
-        c = 1.0 / math.sqrt(1.0 + t * t)
-        s = t * c
-        tau = s / (1.0 + c)
-
-        h = t * apq
-        a[p][p] -= h
-        a[q][q] += h
-        a[p][q] = a[q][p] = 0.0
-
-        for i in range(m):
-            if i != p and i != q:
-                ip1, ip2 = (i, p) if i < p else (p, i)
-                iq1, iq2 = (i, q) if i < q else (q, i)
-                g = a[ip1][ip2]
-                hh = a[iq1][iq2]
-                new_p = g - s * (hh + g * tau)
-                new_q = hh + s * (g - hh * tau)
-                a[i][p] = a[p][i] = new_p
-                a[i][q] = a[q][i] = new_q
-            vip = v[i][p]
-            viq = v[i][q]
-            v[i][p] = vip - s * (viq + vip * tau)
-            v[i][q] = viq + s * (vip - viq * tau)
-
-    order = sorted(range(m), key=lambda k: -a[k][k])
-    evals = [a[k][k] for k in order]
-    evecs = [[v[i][k] for k in order] for i in range(m)]
-    return evals, evecs
+def percentile_sorted(s: list[float], q: float) -> float:
+    if not s:
+        return float("nan")
+    if len(s) == 1:
+        return s[0]
+    pos = q * (len(s) - 1)
+    lo = int(math.floor(pos))
+    hi = int(math.ceil(pos))
+    if lo == hi:
+        return s[lo]
+    return s[lo] + (pos - lo) * (s[hi] - s[lo])
 
 
 def pearson_r(xs: list[float], ys: list[float]) -> float:
@@ -125,16 +84,21 @@ def load_aligned_complex(
     cif_dir: Path,
     vdl_ca: dict[int, tuple[float, float, float]],
     eb_pairs: list[tuple[int, int]],
-) -> tuple[dict[int, tuple[float, float, float]], dict[int, tuple[float, float, float]], dict[int, list[tuple[float, float, float]]], dict[int, list[tuple[float, float, float]]]]:
-    """Load Chain A/B CA and heavy atoms in the shared 8VDL Chain C coordinate frame."""
+) -> tuple[
+    dict[int, float],
+    dict[int, tuple[float, float, float]],
+    dict[int, list[tuple[float, float, float]]],
+    dict[int, list[tuple[float, float, float]]],
+]:
+    """Load Chain A CA pLDDT, Chain B CA coordinates, and Chain A/B heavy atoms in the 8VDL frame."""
     pdb_path = aligned_pdb_dir / f"{design_id}_aligned8vdl.pdb"
     if pdb_path.exists():
         atoms = parse_pdb_atoms(pdb_path, chains={"A", "B"})
-        ca_a, _ = extract_ca_and_plddt(atoms, "A")
+        _, plddt_a = extract_ca_and_plddt(atoms, "A")
         ca_b, _ = extract_ca_and_plddt(atoms, "B")
         hv_a = extract_heavy_by_res(atoms, "A")
         hv_b = extract_heavy_by_res(atoms, "B")
-        return ca_a, ca_b, hv_a, hv_b
+        return plddt_a, ca_b, hv_a, hv_b
 
     cif_path = cif_dir / f"{pred_id}_model.cif"
     if not cif_path.exists():
@@ -145,17 +109,47 @@ def load_aligned_complex(
             raise SystemExit(f"Neither aligned PDB ({pdb_path}) nor CIF ({cif_path}) found for {design_id}")
 
     atoms = parse_cif_atoms(cif_path, chains={"A", "B"})
-    ca_a_raw, _ = extract_ca_and_plddt(atoms, "A")
+    ca_a_raw, plddt_a = extract_ca_and_plddt(atoms, "A")
     ca_b_raw, _ = extract_ca_and_plddt(atoms, "B")
     hv_a_raw = extract_heavy_by_res(atoms, "A")
     hv_b_raw = extract_heavy_by_res(atoms, "B")
     r_eb, t_eb, _, _ = ca_rmsd_paired(ca_a_raw, vdl_ca, eb_pairs)
 
-    ca_a = {r: apply_transform([pt], r_eb, t_eb)[0] for r, pt in ca_a_raw.items()}
     ca_b = {r: apply_transform([pt], r_eb, t_eb)[0] for r, pt in ca_b_raw.items()}
     hv_a = {r: apply_transform(pts, r_eb, t_eb) for r, pts in hv_a_raw.items()}
     hv_b = {r: apply_transform(pts, r_eb, t_eb) for r, pts in hv_b_raw.items()}
-    return ca_a, ca_b, hv_a, hv_b
+    return plddt_a, ca_b, hv_a, hv_b
+
+
+def classify_convergence(
+    triad: int,
+    iptm: float,
+    iptm_min: float,
+    hpae: float,
+    med_rmsd: float,
+    max_rmsd: float,
+) -> tuple[bool, str]:
+    """Return (is_converged, plain_status_label)."""
+    is_strict = (
+        triad == 3
+        and iptm >= 0.83
+        and hpae <= 2.65
+        and iptm_min >= 0.75
+        and max_rmsd <= 2.0
+    )
+    if is_strict:
+        return True, "Converged"
+    if triad < 3 and max_rmsd > 3.0:
+        if triad == 1:
+            return False, "Rim-shifted (1/3 triad)"
+        return False, f"Partial ({triad}/3, multi-pose)"
+    if med_rmsd > 2.5 or iptm < 0.65 or hpae > 10.0:
+        return False, "Unconverged (low ipTM)"
+    if max_rmsd > 2.0 and iptm_min < 0.75:
+        return False, "Multi-pose seed split"
+    if max_rmsd > 2.0:
+        return False, "1 outlier seed"
+    return False, "Moderate ipTM (0.75)"
 
 
 def main() -> None:
@@ -173,7 +167,7 @@ def main() -> None:
     ap.add_argument("--target_fasta", type=Path, default=base_dir / "inputs" / "target_cidra1_4.fasta")
     ap.add_argument("--out_csv", type=Path, default=base_dir / "06_metrics" / "callouts38_binding_modes.csv")
     ap.add_argument("--out_json", type=Path, default=base_dir / "06_metrics" / "callouts38_binding_modes.json")
-    ap.add_argument("--switch_d0", type=float, default=5.0)
+    ap.add_argument("--contact_cutoff", type=float, default=4.5)
     args = ap.parse_args()
 
     summary_rows = list(csv.DictReader(args.summary_csv.open(newline="")))
@@ -196,34 +190,50 @@ def main() -> None:
     if n_ant != 252:
         raise SystemExit(f"Expected 252-aa target sequence, got {n_ant}")
 
-    b_ca_lists: list[list[tuple[float, float, float]]] = []
-    contact_mat: list[list[float]] = []
-    fold_records: list[dict[str, float | str | int]] = []
+    c2 = args.contact_cutoff ** 2
+    plddt_by_res: dict[int, list[float]] = defaultdict(list)
+    contact_freq_by_res: dict[int, int] = defaultdict(int)
+    records: list[dict[str, str | int | float]] = []
 
-    d0_4 = args.switch_d0 ** 4
     for af3_rk, row in enumerate(summary_rows, start=1):
         did = row["design_id"]
         pred_id = row["pred_id"]
-        _, ca_b, hv_a, hv_b = load_aligned_complex(did, pred_id, args.aligned_pdb_dir, args.cif_dir, vdl_ca, eb_pairs)
+        plddt_a, ca_b, hv_a, hv_b = load_aligned_complex(
+            did, pred_id, args.aligned_pdb_dir, args.cif_dir, vdl_ca, eb_pairs
+        )
+
+        for r_idx in range(1, n_ant + 1):
+            if r_idx in plddt_a:
+                plddt_by_res[r_idx].append(plddt_a[r_idx])
+
         b_pts = [ca_b[k] for k in sorted(ca_b)]
-        b_ca_lists.append(b_pts)
+        d13 = [math.dist(b_pts[k], b_pts[k + 3]) for k in range(len(b_pts) - 3)]
+        hel_frac = sum(1 for d in d13 if 4.6 <= d <= 5.9) / len(d13)
+        ext_frac = sum(1 for d in d13 if d >= 8.5) / len(d13)
+        scaffold_fold = "alpha/beta" if ext_frac >= 0.30 else "all-alpha"
 
         all_hb = [pt for pts in hv_b.values() for pt in pts]
-        sw_vec: list[float] = []
+        nterm_contacts = 0
+        core_contacts = 0
         for a_res in range(1, n_ant + 1):
             pts_a = hv_a.get(a_res, [])
+            if not pts_a:
+                continue
             min_d2 = min(
                 (x1 - x2) ** 2 + (y1 - y2) ** 2 + (z1 - z2) ** 2
                 for x1, y1, z1 in pts_a
                 for x2, y2, z2 in all_hb
             )
-            sw_vec.append(1.0 / (1.0 + (min_d2 * min_d2) / d0_4))
-        contact_mat.append(sw_vec)
+            if min_d2 < c2:
+                contact_freq_by_res[a_res] += 1
+                if a_res <= NTERM_END_AF3:
+                    nterm_contacts += 1
+                else:
+                    core_contacts += 1
 
-        d13 = [math.dist(b_pts[k], b_pts[k + 3]) for k in range(len(b_pts) - 3)]
-        hel_frac = sum(1 for d in d13 if 4.6 <= d <= 5.9) / len(d13)
-        ext_frac = sum(1 for d in d13 if d >= 8.5) / len(d13)
-        scaffold_fold = "alpha/beta" if ext_frac >= 0.30 else "all-alpha"
+        p_1_25 = [plddt_a[r] for r in range(1, 26) if r in plddt_a]
+        p_1_34 = [plddt_a[r] for r in range(1, NTERM_END_AF3 + 1) if r in plddt_a]
+        p_core = [plddt_a[r] for r in range(CORE_START_AF3, n_ant + 1) if r in plddt_a]
 
         samps = samples_by_id.get(did, [])
         if samps:
@@ -233,233 +243,107 @@ def main() -> None:
             n_tri3 = 15 if int(row["triad_contacts"]) == 3 else 0
             max_rmsd = float(row["pose_rmsd_to_top_median"])
 
-        flap_coord = sum(sw_vec[0:26])       # Chain A 1-26 (HB3VAR03 468-493 N-term beta-hairpin flap)
-        cleft_coord = sum(sw_vec[180:211])   # Chain A 181-211 (HB3VAR03 648-678 EB/EBS motif)
-        core_coord = sum(sw_vec[44:55]) + sum(sw_vec[107:120])
-
-        fold_records.append(
-            {
-                "af3_rank": af3_rk,
-                "helical_frac": hel_frac,
-                "extended_frac": ext_frac,
-                "scaffold_fold": scaffold_fold,
-                "n_samples_triad3": n_tri3,
-                "max_pose_rmsd": max_rmsd,
-                "flap_coord": flap_coord,
-                "cleft_coord": cleft_coord,
-                "core_coord": core_coord,
-            }
-        )
-
-    n = len(summary_rows)
-
-    # 1. Exact PCA on continuous antigen contact-footprint matrix S (38 x 252)
-    mean_s = [sum(contact_mat[i][a] for i in range(n)) / n for a in range(n_ant)]
-    sc = [[contact_mat[i][a] - mean_s[a] for a in range(n_ant)] for i in range(n)]
-    gram_s = [[sum(sc[i][a] * sc[j][a] for a in range(n_ant)) / n for j in range(n)] for i in range(n)]
-    evals_s, evecs_s = jacobi_eigh(gram_s)
-    tot_var_s = sum(e for e in evals_s if e > 0.0)
-
-    # Orient PC1 so positive PC1 = groove-centered / flap-independent (negatively correlated with flap_coord)
-    raw_pc1 = [evecs_s[i][0] * math.sqrt(max(0.0, evals_s[0])) for i in range(n)]
-    flaps = [float(rec["flap_coord"]) for rec in fold_records]
-    sign_pc1 = -1.0 if pearson_r(raw_pc1, flaps) > 0.0 else 1.0
-
-    # Orient PC2 so alpha/beta scaffolds lie on positive PC2
-    raw_pc2 = [evecs_s[i][1] * math.sqrt(max(0.0, evals_s[1])) for i in range(n)]
-    exts = [float(rec["extended_frac"]) for rec in fold_records]
-    sign_pc2 = 1.0 if pearson_r(raw_pc2, exts) >= 0.0 else -1.0
-
-    pc1_scores = [sign_pc1 * v for v in raw_pc1]
-    pc2_scores = [sign_pc2 * v for v in raw_pc2]
-    pc3_scores = [evecs_s[i][2] * math.sqrt(max(0.0, evals_s[2])) for i in range(n)]
-
-    loadings_pc1 = [
-        sign_pc1 * sum(sc[i][a] * evecs_s[i][0] for i in range(n)) / math.sqrt(n * evals_s[0])
-        for a in range(n_ant)
-    ]
-
-    # 2. Symmetric 38 x 38 3D spatial Chamfer CA-RMSD matrix D in fixed 8VDL coordinate frame
-    dist_mat = [[0.0] * n for _ in range(n)]
-    for i in range(n):
-        bi = b_ca_lists[i]
-        len_bi = len(bi)
-        for j in range(i + 1, n):
-            bj = b_ca_lists[j]
-            len_bj = len(bj)
-            s_ij = sum(min((x1 - x2) ** 2 + (y1 - y2) ** 2 + (z1 - z2) ** 2 for x2, y2, z2 in bj) for x1, y1, z1 in bi) / len_bi
-            s_ji = sum(min((x1 - x2) ** 2 + (y1 - y2) ** 2 + (z1 - z2) ** 2 for x2, y2, z2 in bi) for x1, y1, z1 in bj) / len_bj
-            d_val = math.sqrt(0.5 * (s_ij + s_ji))
-            dist_mat[i][j] = dist_mat[j][i] = d_val
-
-    d2 = [[dist_mat[i][j] ** 2 for j in range(n)] for i in range(n)]
-    row_means = [sum(d2[i]) / n for i in range(n)]
-    grand_mean = sum(row_means) / n
-    gram_d = [[-0.5 * (d2[i][j] - row_means[i] - row_means[j] + grand_mean) for j in range(n)] for i in range(n)]
-    evals_d, evecs_d = jacobi_eigh(gram_d)
-    pos_var_d = sum(e for e in evals_d if e > 0.0)
-
-    raw_mds1 = [evecs_d[i][0] * math.sqrt(max(0.0, evals_d[0])) for i in range(n)]
-    raw_mds2 = [evecs_d[i][1] * math.sqrt(max(0.0, evals_d[1])) for i in range(n)]
-    sign_mds1 = 1.0 if pearson_r(raw_mds1, pc1_scores) >= 0.0 else -1.0
-    sign_mds2 = 1.0 if pearson_r(raw_mds2, exts) >= 0.0 else -1.0
-
-    mds1_scores = [sign_mds1 * v for v in raw_mds1]
-    mds2_scores = [sign_mds2 * v for v in raw_mds2]
-    mds3_scores = [evecs_d[i][2] * math.sqrt(max(0.0, evals_d[2])) for i in range(n)]
-
-    # 3. Assign outcome tier & structural binding mode
-    #    - Mode I-A: Converged triad (3/3, ipTM >= 0.83, hPAE <= 2.65, min_ipTM >= 0.75, max_rmsd <= 2.0) + flap-bridging (PC1 < 0)
-    #    - Mode I-B: Converged triad (same strict convergence criteria) + groove-centered / flap-independent (PC1 >= 0)
-    #    - Group II: Partial triad (2/3), moderate ipTM (0.70-0.82), elevated hPAE (2.65-5.0 A), or multi-modal seed split (min_ipTM < 0.75 with med_rmsd <= 2.0)
-    #    - Group III: Unconverged / low-confidence or rim-shifted models (med_rmsd > 2.5 A or hPAE > 10 A or triad <= 1)
-    MODE_ORDER = {
-        "Mode I-A": 1,
-        "Mode I-B": 2,
-        "Group II": 3,
-        "Group III": 4,
-    }
-    MODE_DESC = {
-        "Mode I-A": "Converged triad, flap-bridging",
-        "Mode I-B": "Converged triad, groove-centered",
-        "Group II": "Partial, moderate, or multi-modal",
-        "Group III": "Unconverged or rim-shifted",
-    }
-
-    enriched: list[dict[str, str | int | float]] = []
-    for i, row in enumerate(summary_rows):
-        rec = fold_records[i]
         iptm = float(row["iptm"])
         iptm_min = float(row["iptm_min"])
         hpae = float(row["min_hotspot_pae"])
         triad = int(row["triad_contacts"])
         med_rmsd = float(row["pose_rmsd_to_top_median"])
-        max_rmsd = float(rec["max_pose_rmsd"])
-        pc1 = pc1_scores[i]
 
-        is_unconverged = med_rmsd > 2.5 or hpae > 10.0 or triad <= 1 or iptm < 0.65
-        is_strict_converged = (
-            not is_unconverged
-            and triad == 3
-            and iptm >= 0.83
-            and hpae <= 2.65
-            and iptm_min >= 0.75
-            and max_rmsd <= 2.0
-        )
+        is_conv, conv_label = classify_convergence(triad, iptm, iptm_min, hpae, med_rmsd, max_rmsd)
 
-        if is_unconverged:
-            mode_id = "Group III"
-        elif is_strict_converged:
-            mode_id = "Mode I-A" if pc1 < 0.0 else "Mode I-B"
-        else:
-            mode_id = "Group II"
-
-        enriched.append(
+        records.append(
             {
-                "orig_idx": i,
-                "af3_rank": int(rec["af3_rank"]),
-                "design_id": row["design_id"],
+                "af3_rank": af3_rk,
+                "design_id": did,
                 "status": row["status"],
-                "structural_group": mode_id,
-                "structural_group_desc": MODE_DESC[mode_id],
-                "scaffold_fold": str(rec["scaffold_fold"]),
-                "helical_frac": f"{float(rec['helical_frac']):.3f}",
-                "extended_frac": f"{float(rec['extended_frac']):.3f}",
+                "is_converged": 1 if is_conv else 0,
+                "convergence_label": conv_label,
+                "scaffold_fold": scaffold_fold,
+                "helical_frac": f"{hel_frac:.3f}",
+                "extended_frac": f"{ext_frac:.3f}",
                 "iptm": row["iptm"],
                 "iptm_min": row["iptm_min"],
                 "mean_ipae": row["mean_ipae"],
                 "min_hotspot_pae": row["min_hotspot_pae"],
                 "triad_contacts": triad,
-                "n_samples_triad3": int(rec["n_samples_triad3"]),
+                "n_samples_triad3": n_tri3,
                 "design_window_contacts": int(row["design_window_contacts"]),
                 "c7_epitope_contacts": int(row["c7_epitope_contacts"]),
                 "fab_c7_clash_atoms_2_5A": int(row["fab_c7_clash_atoms_2_5A"]),
+                "core_contacts_45A": core_contacts,
+                "nterm_contacts_45A": nterm_contacts,
+                "nterm_1_25_plddt_mean": f"{(sum(p_1_25) / len(p_1_25)):.2f}",
+                "nterm_1_34_plddt_mean": f"{(sum(p_1_34) / len(p_1_34)):.2f}",
+                "core_35_252_plddt_mean": f"{(sum(p_core) / len(p_core)):.2f}",
+                "eb_ebs_rmsd_A": row["chain_a_rmsd_eb31"],
                 "pose_rmsd_to_top_median": row["pose_rmsd_to_top_median"],
                 "pose_rmsd_to_top_max": f"{max_rmsd:.3f}",
-                "flap_coord_468_493": f"{float(rec['flap_coord']):.2f}",
-                "cleft_coord_648_678": f"{float(rec['cleft_coord']):.2f}",
-                "contact_pc1": f"{pc1:.4f}",
-                "contact_pc2": f"{pc2_scores[i]:.4f}",
-                "contact_pc3": f"{pc3_scores[i]:.4f}",
-                "mds1_A": f"{mds1_scores[i]:.3f}",
-                "mds2_A": f"{mds2_scores[i]:.3f}",
-                "mds3_A": f"{mds3_scores[i]:.3f}",
             }
         )
 
-    # Sort within Mode I-A and Mode I-B by AF3 rank (or MDS1 for seriated heatmap)
-    panel_ordered = sorted(
-        enriched,
-        key=lambda r: (MODE_ORDER[str(r["structural_group"])], int(r["af3_rank"])),
+    # Order panels by experimental PepSeq callout category, then convergence, triad count, and AF3 rank
+    ordered = sorted(
+        records,
+        key=lambda r: (
+            STATUS_ORDER.get(str(r["status"]), 9),
+            -int(r["is_converged"]),
+            -int(r["triad_contacts"]),
+            -float(r["iptm"]),
+            int(r["af3_rank"]),
+        ),
     )
-    for p_idx, item in enumerate(panel_ordered, start=1):
-        item["panel_order"] = p_idx
+    for idx, item in enumerate(ordered, start=1):
+        item["panel_order"] = idx
 
-    # Seriation order for 38x38 heatmap: group by structural_group, then continuous MDS1 coordinate within each group
-    heatmap_ordered = sorted(
-        enriched,
-        key=lambda r: (MODE_ORDER[str(r["structural_group"])], float(r["mds1_A"])),
-    )
-    seriated_indices = [int(r["orig_idx"]) for r in heatmap_ordered]
-    seriated_matrix = [
-        [round(dist_mat[i][j], 3) for j in seriated_indices]
-        for i in seriated_indices
-    ]
-
-    # Top antigen residue loadings on PC1
-    pos_res = sorted(range(n_ant), key=lambda a: -loadings_pc1[a])[:8]
-    neg_res = sorted(range(n_ant), key=lambda a: loadings_pc1[a])[:8]
-
-    csv_fields = [k for k in panel_ordered[0].keys() if k != "orig_idx"]
+    csv_fields = list(ordered[0].keys())
     args.out_csv.parent.mkdir(parents=True, exist_ok=True)
     with args.out_csv.open("w", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=csv_fields)
         writer.writeheader()
-        for item in panel_ordered:
-            writer.writerow({k: item[k] for k in csv_fields})
+        writer.writerows(ordered)
 
-    counts_by_group: dict[str, int] = defaultdict(int)
-    for item in panel_ordered:
-        counts_by_group[str(item["structural_group"])] += 1
-
-    summary_payload = {
-        "n_complexes": n,
-        "contact_pca_var_pct": [round(100.0 * e / tot_var_s, 2) for e in evals_s[:6]],
-        "spatial_mds_var_pct": [round(100.0 * e / pos_var_d, 2) for e in evals_d[:6]],
-        "r_mds1_vs_contact_pc1": round(pearson_r(mds1_scores, pc1_scores), 4),
-        "r_contact_pc1_vs_flap_coord": round(pearson_r(pc1_scores, flaps), 4),
-        "group_counts": dict(counts_by_group),
-        "n_all_alpha": sum(1 for item in panel_ordered if item["scaffold_fold"] == "all-alpha"),
-        "n_alpha_beta": sum(1 for item in panel_ordered if item["scaffold_fold"] == "alpha/beta"),
-        "pc1_positive_groove_residues": [
-            {"af3_res": a + 1, "hb3_res": a + 468, "aa": antigen_seq[a], "loading": round(loadings_pc1[a], 4)}
-            for a in pos_res
-        ],
-        "pc1_negative_flap_residues": [
-            {"af3_res": a + 1, "hb3_res": a + 468, "aa": antigen_seq[a], "loading": round(loadings_pc1[a], 4)}
-            for a in neg_res
-        ],
-        "heatmap_order": [
+    residue_profile = []
+    for r_idx in range(1, n_ant + 1):
+        vals = sorted(plddt_by_res[r_idx])
+        residue_profile.append(
             {
-                "design_id": r["design_id"],
-                "af3_rank": r["af3_rank"],
-                "structural_group": r["structural_group"],
-                "status": r["status"],
-                "scaffold_fold": r["scaffold_fold"],
-                "mds1_A": float(r["mds1_A"]),
+                "af3_res": r_idx,
+                "hb3_res": r_idx + 467,
+                "aa": antigen_seq[r_idx - 1],
+                "plddt_min": round(vals[0], 2),
+                "plddt_q25": round(percentile_sorted(vals, 0.25), 2),
+                "plddt_median": round(percentile_sorted(vals, 0.50), 2),
+                "plddt_q75": round(percentile_sorted(vals, 0.75), 2),
+                "plddt_max": round(vals[-1], 2),
+                "n_binders_contacting": contact_freq_by_res[r_idx],
             }
-            for r in heatmap_ordered
-        ],
-        "seriated_chamfer_rmsd_A": seriated_matrix,
+        )
+
+    nterm_cts = [float(r["nterm_contacts_45A"]) for r in ordered]
+    nterm_pld = [float(r["nterm_1_25_plddt_mean"]) for r in ordered]
+    r_tail = pearson_r(nterm_cts, nterm_pld)
+
+    n_conv = sum(int(r["is_converged"]) for r in ordered)
+    n_zero_tail = sum(1 for r in ordered if int(r["is_converged"]) == 1 and int(r["nterm_contacts_45A"]) == 0)
+
+    payload = {
+        "n_complexes": len(ordered),
+        "n_converged": n_conv,
+        "n_converged_zero_nterm_contacts": n_zero_tail,
+        "nterm_boundary_af3": NTERM_END_AF3,
+        "nterm_boundary_hb3": NTERM_END_AF3 + 467,
+        "core_start_af3": CORE_START_AF3,
+        "core_start_hb3": CORE_START_AF3 + 467,
+        "r_nterm_contacts_vs_nterm_plddt": round(r_tail, 4),
+        "n_all_alpha": sum(1 for r in ordered if r["scaffold_fold"] == "all-alpha"),
+        "n_alpha_beta": sum(1 for r in ordered if r["scaffold_fold"] == "alpha/beta"),
+        "residue_plddt_profile": residue_profile,
     }
-    args.out_json.write_text(json.dumps(summary_payload, indent=2) + "\n")
+    args.out_json.write_text(json.dumps(payload, indent=2) + "\n")
 
     print(f"Wrote {args.out_csv} and {args.out_json}")
-    print(f"  Contact-footprint PCA top 3 variance (%): {summary_payload['contact_pca_var_pct'][:3]}")
-    print(f"  3D spatial Chamfer-MDS top 3 variance (%): {summary_payload['spatial_mds_var_pct'][:3]}")
-    print(f"  Pearson r(MDS1, Contact PC1) = {summary_payload['r_mds1_vs_contact_pc1']:+.3f}")
-    print(f"  Pearson r(Contact PC1, N-term flap 468-493 coord) = {summary_payload['r_contact_pc1_vs_flap_coord']:+.3f}")
-    print(f"  Group counts: {dict(counts_by_group)} | Folds: {summary_payload['n_all_alpha']} all-alpha, {summary_payload['n_alpha_beta']} alpha/beta")
+    print(f"  Converged single-pose 3/3 triad complexes: {n_conv}/{len(ordered)} ({n_zero_tail} with 0 N-term tail contacts)")
+    print(f"  Pearson r(N-term contacts 468-501, N-term mean pLDDT 468-492) = {r_tail:+.3f}")
 
 
 if __name__ == "__main__":

@@ -347,75 +347,72 @@ all 38 can be projected into the existing clustering --- not just the 23 that ar
 and overlaid on the MDS maps by status group. Prediction to test, recorded before looking: the
 CIDR$\alpha$1.1 ten will not sit with the breadth designs.
 
-\subsection*{2026-12-15: MSA-backed AF3 complexes against 8VDL CIDR$\alpha$1.4 and 8VDL-frame binding-mode decomposition}
-In the October 8 run (\texttt{pfemp1/af3\_callouts38/}), folding the 38 callout complexes with
+\subsection*{2026-12-15: MSA-backed AF3 complexes against 8VDL CIDR$\alpha$1.4}
+In our October 8 run (\texttt{pfemp1/\allowbreak af3\_callouts38/}), folding the 38 callout complexes with
 \texttt{--norun\_data\_pipeline} and single-sequence alignments on both chains left the 103-residue
-de novo minibinders folded (median pLDDT 84) while collapsing the 252-residue CIDR$\alpha$1.4 antigen
-to median pLDDT 36 to 40 (201 to 234 of 252 residues below 50; 11 to 16\,\AA{} antigen-to-antigen
-RMSD), which left the target pocket unstructured. To separate genuine docking behavior from missing
-evolutionary alignments without running 38 redundant CPU database searches or holding GPUs idle during
-Jackhmmer/Hmmsearch, we staged a standalone two-stage pipeline in \texttt{pfemp1/af3\_callouts38\_8vdl/}
-targeting the 252-residue \texttt{cidra1-4-hb3var03-hb3} construct (HB3VAR03 468--719, aligned at
+de novo minibinders folded (median pLDDT 84) while starving the natural 252-residue CIDR$\alpha$1.4
+antigen of its alignment signal (median pLDDT 36 to 40, with 201 to 234 of 252 residues below 50
+and 11 to 16\,\AA{} antigen-to-antigen RMSD), collapsing the target pocket. To test docking against
+a properly folded target without running 38 redundant CPU database searches or holding GPUs idle
+during sequence search, we staged a two-stage workflow in \texttt{pfemp1/\allowbreak af3\_callouts38\_8vdl/}
+against the 252-residue \texttt{cidra1-4-hb3var03-hb3} construct (HB3VAR03 468 to 719, aligned at
 offset $-467$ to crystal \texttt{8VDL} Chain~C).
 
 In Stage~3a on Gemini (\texttt{hpc/stage3a\_antigen\_msa.sbatch}, Slurm job \texttt{41802791} on
 \texttt{compute}, 16 CPUs, 14m\,08s), \texttt{--norun\_inference} built and cached the lone antigen
 alignment once (2{,}335 unpaired and 2{,}744 paired sequences) and matched four pre-cutoff PDB
 templates (\texttt{4V3D} and \texttt{4V3E} over 250 residues, \texttt{3C64} and \texttt{5LGD} over
-155 residues; verified that Gemini's AF3 PDB mirror cutoff is \texttt{2022-09-28}, so \texttt{8VDL}
-from \texttt{2024-10-09} is absent). Before folding complexes, Stage~3a ran a 15-sample GPU fold QC
-check on Chain~A alone (\texttt{hpc/stage3a\_antigen\_fold\_qc.sbatch}, job \texttt{41802855},
-2m\,45s; evaluated by \texttt{scripts/qc\_stage3a\_antigen.py}), yielding top-model Chain~A median
-pLDDT 93.5, EB/EBS (648--678) median pLDDT 96.6, and C$\alpha$ RMSD to crystal \texttt{8VDL} Chain~C
-of 1.41\,\AA{} across all 76 resolved crystal C$\alpha$ atoms and 1.22\,\AA{} across the 31-residue
-EB/EBS motif (1.16\,\AA{} on 651--670). Because the antigen passed the QC gate without a custom
-post-cutoff template, Stage~3b (\texttt{scripts/build\_stage3b\_complex\_jsons.py} $\rightarrow$
+155 residues; Gemini's local AF3 PDB mirror cutoff is \texttt{2022-09-28}, so \texttt{8VDL} from
+\texttt{2024-10-09} is absent). A standalone 15-sample GPU fold QC check on Chain~A alone
+(\texttt{hpc/stage3a\_antigen\_fold\_qc.sbatch}, job \texttt{41802855}, 2m\,45s; evaluated by
+\texttt{scripts/qc\_stage3a\_antigen.py}) gave top-model Chain~A median pLDDT 93.5, EB/EBS (648 to
+678) median pLDDT 96.6, and C$\alpha$ RMSD to crystal \texttt{8VDL} Chain~C of 1.41\,\AA{} across
+all 76 resolved crystal C$\alpha$ atoms and 1.22\,\AA{} across the 31-residue EB/EBS motif
+(1.16\,\AA{} on 651 to 670). Because the lone antigen cleared the QC gate without a custom
+post-cutoff template, Stage~3b (\texttt{scripts/build\_stage3b\_complex\_jsons.py} and
 \texttt{hpc/stage3b\_complex\_array.sbatch}, 4-task \texttt{gpu-a100} array with
 \texttt{--no-requeue} and node-local \texttt{/tmp} staging) injected the cached Chain~A MSA and
-templates into all 38 complexes while keeping Chain~B MSA-free (\texttt{unpairedMsa: ""},
+templates into all 38 complexes while keeping Chain~B alignment-free (\texttt{unpairedMsa: ""},
 \texttt{pairedMsa: ""}, \texttt{templates: []}) across 3 model seeds $\times$ 5 diffusion samples
 (15 models per complex, 570 total).
 
-Post-run evaluation (\texttt{scripts/analyze\_callouts38\_complexes.py} $\rightarrow$
-\texttt{06\_metrics/callouts38\_af3\_summary.csv}, \texttt{callouts38\_af3\_all\_samples.csv},
-\texttt{callouts38\_af3\_report.md}) showed that restoring the antigen alignment restored on-target
-docking across all three PepSeq callout categories: 38 of 38 top-ranked complexes folded Chain~A
-cleanly (group median pLDDT 92.1 to 92.8, EB/EBS RMSD 1.20 to 1.24\,\AA) and clashed directly with
-crystal Fab C7 (\texttt{c7\_competitive}, 239 to 599 heavy-atom clashes $<2.5$\,\AA), with 36 of 38
-engaging all three F655/F656/E666 core triad side chains ($<4.5$\,\AA). Across all 15 samples per
-complex, 32 of 38 designs converged strictly onto a single triad-engaging pose (3/3 triad, top ipTM
-$\ge 0.83$, minimum binder-to-triad PAE $\le 2.65$\,\AA, minimum 15-sample ipTM $\ge 0.75$, maximum
-15-sample pose RMSD $\le 2.0$\,\AA): 17/18 breadth callouts (median ipTM 0.91, median hotspot PAE
-1.1\,\AA), 9/10 top-FC CIDR$\alpha$1.4 callouts (median ipTM 0.92, hotspot PAE 1.1\,\AA), and 6/10
-top-FC CIDR$\alpha$1.1 callouts (median ipTM 0.84, hotspot PAE 1.9\,\AA). Four of the six
-non-converged or partial complexes belong to the top-FC CIDR$\alpha$1.1 group (\texttt{DP4\_34467},
-\texttt{DP4\_28420} at 2/3 triad missing E666, unconverged \texttt{DP4\_33228} at ipTM 0.60 and
-3.97\,\AA{} median seed RMSD, and rim-shifted $\alpha/\beta$ \texttt{DP4\_30043} at 1/3 triad and
-23.8\,\AA{} hotspot PAE), matching our October 7 prediction that selection on CIDR$\alpha$1.1 (0/3
-triad conservation) enriches weaker or shifted CIDR$\alpha$1.4 docking.
+Post-run analysis (\texttt{scripts/\allowbreak analyze\_callouts38\_complexes.py}, writing
+\texttt{06\_metrics/\allowbreak callouts38\_af3\_summary.csv}, \texttt{callouts38\_\allowbreak af3\_all\_samples.csv}, and
+\texttt{callouts38\_\allowbreak af3\_report.md}) confirmed that restoring the antigen alignment restored
+on-target pocket placement across all three PepSeq callout groups: 38 of 38 top-ranked complexes
+folded Chain~A cleanly (group median pLDDT 92.1 to 92.8, EB/EBS RMSD 1.20 to 1.24\,\AA) and
+overlapped sterically with crystal Fab C7 (\texttt{c7\_competitive}, 239 to 599 heavy-atom clashes
+$<2.5$\,\AA), with 36 of 38 contacting all three F655, F656, and E666 hotspot side chains
+($<4.5$\,\AA). Checking all 15 samples per design (\texttt{scripts/\allowbreak cluster\_binding\_modes.py},
+writing \texttt{06\_metrics/\allowbreak callouts38\_\allowbreak binding\_modes.csv}) showed that 32 of 38 designs converged
+onto a single pocket pose (3/3 triad, top ipTM $\ge 0.83$, minimum binder-to-triad PAE $\le
+2.65$\,\AA, worst-sample ipTM $\ge 0.75$, and maximum 15-sample pose RMSD $\le 2.0$\,\AA): 17/18
+breadth callouts (median ipTM 0.91, median triad PAE 1.1\,\AA), 9/10 top-FC CIDR$\alpha$1.4
+callouts (median ipTM 0.92, triad PAE 1.1\,\AA; \texttt{DP4\_26648} looks clean on its top model at
+ipTM 0.89 while splitting across seeds to min ipTM 0.12 and max RMSD 27.4\,\AA), and 6/10 top-FC
+CIDR$\alpha$1.1 callouts (median ipTM 0.84, triad PAE 1.9\,\AA). Four of the six non-converged
+models belong to the CIDR$\alpha$1.1 group (\texttt{DP4\_34467}, \texttt{DP4\_28420} at 2/3 triad
+missing E666, unconverged \texttt{DP4\_33228} at ipTM 0.60, and rim-shifted $\alpha/\beta$
+\texttt{DP4\_30043} at 1/3 triad), matching our October 7 prediction that selection on
+CIDR$\alpha$1.1 (0/3 triad conservation) enriches weaker CIDR$\alpha$1.4 pocket docking.
 
-Because sorting 36 triad-engaging poses by 1D AF3 ipTM mixes distinct three-dimensional geometries
-and independent 103-residue de novo scaffolds cannot be aligned residue-by-residue, we superposed
-all 38 top models onto crystal \texttt{8VDL} Chain~C (EB/EBS 648--678; \texttt{scripts/prep\_vmd\_complex.py})
-and diagonalized both the double-centered $38\times 38$ symmetric nearest-neighbor (Chamfer) Chain~B
-C$\alpha$ distance matrix and the $38\times 252$ smooth antigen contact-switching matrix
-$[1 + (d_{\min}/5.0\,\textnormal{\AA})^4]^{-1}$ (\texttt{scripts/cluster\_binding\_modes.py} $\rightarrow$
-\texttt{06\_metrics/callouts38\_binding\_modes.csv}). Both decompositions recover the same primary
-collective coordinate ($r = +0.79$ between spatial MDS1 [34.8\% variance] and contact PC1 [37.1\%
-variance]). Contact PC1 tracks coordination of the N-terminal disulfide $\beta$-hairpin flap (Chain~A
-1--26, HB3VAR03 468--493, absent from the truncated \texttt{8VDL} crystal construct; $r = -0.96$),
-partitioning the 32 converged triad complexes into Mode~I-A ($n=19$, $\mathrm{PC1} < 0$, bridging
-F655/F656/E666 and the 468--493 flap, including \texttt{DP4\_15527}, \texttt{DP4\_18742}, and
-\texttt{DP4\_20140}) and Mode~I-B ($n=13$, $\mathrm{PC1} \ge 0$, tilted into the 661--664 EB/EBS
-hinge with little or no flap contact, including PepSeq breadth standout \texttt{DP4\_14464} at flap
-coordination 0.12 and \texttt{DP4\_14487} at 0.12), alongside 34 all-$\alpha$ bundles and 4
-$\alpha/\beta$ scaffolds (\texttt{DP4\_20011}, \texttt{DP4\_15715}, \texttt{DP4\_25800},
-\texttt{DP4\_30043}). Rendered the 11-page vector and Tachyon figure supplement via
-\texttt{viz/render\_all38\_scenes.tcl} and \texttt{viz/build\_callouts38\_pdf.py}. \textbf{Decision:}
-always cache and inject the antigen MSA and pre-cutoff templates for AF3 complex runs while keeping
-de novo minibinders MSA-free; carry representatives from both Mode~I-A (flap-bridging) and Mode~I-B
-(flap-independent groove-centered, prioritized for cross-variant breadth where the N-terminal flap
-varies) into explicit-solvent MD interaction analysis and the CIDR$\alpha$1.1 structural comparison.
+Inspecting per-residue Chain~A pLDDT across the 38 aligned structures also clarified the behavior
+of the upstream N-terminal segment (\texttt{Chain~A 1--34}, HB3VAR03 468 to 501, absent from
+truncated crystal \texttt{8VDL}): residues 468 to 492 sit at low confidence (mean pLDDT 40 to 45)
+whenever uncontacted and jump above pLDDT 90 only once the folded CIDR$\alpha$1.4 core begins at
+residue 502 (\texttt{Chain~A 35}), rising in tail pLDDT only when AF3 packs that loose tail against
+the side of the minibinder ($r = +0.85$ with tail contact count). Because residues 468 to 498
+connect into the upstream DBL$\alpha$ domain on intact PfEMP1 rather than hanging free,
+\texttt{callouts38\_\allowbreak binding\_modes.csv} and the 11-page VMD/LaTeX report
+(\texttt{viz/\allowbreak render\_all38\_scenes.tcl} and \texttt{viz/\allowbreak build\_callouts38\_pdf.py}) separate
+folded-core contacts (502 to 719) from upstream tail contacts (468 to 501). Six converged designs,
+including 5-of-6-variant breadth standout \texttt{DP4\_14464} (12 core contacts, 0 tail contacts)
+and \texttt{DP4\_14487} (18 core, 0 tail), sit purely inside the folded cleft without touching the
+tail, whereas CIDR$\alpha$1.1 pick \texttt{DP4\_25800} makes 15 tail contacts and only 8 folded-core
+contacts. \textbf{Decision:} always cache and inject the antigen MSA and pre-cutoff templates for
+AF3 complex runs while keeping de novo minibinders alignment-free, and prioritize converged designs
+with strong folded-core contact footprints (and low reliance on the free 468 to 501 construct
+terminus) for follow-up analysis.
 
 % Template for new entries:
 % \subsection*{YYYY-MM-DD --- short title}
