@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Append the 5 formal apo open-to-closed CA CV groups to a GROMACS .ndx file.
+
+Pure Python 3 standard library. Reads a GROMACS .gro structure (1-based HB3VAR03 1-719),
+extracts CA atom indices for the five pull groups, validates exact atom counts, and updates
+an existing index.ndx idempotently (replacing any prior CV_* groups).
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+# Group definitions in HB3VAR03 (1-719) residue numbering:
+# 1. CV_H1_654_657   (4 CA): F655/F656 helix turn
+# 2. CV_H2END_674_678 (5 CA): C-terminal EB/EBS turn
+# 3. CV_H2MID_664_667 (4 CA): E666 helix turn
+# 4. CV_DBL_320_365  (46 CA): NTS-DBLalpha steric wall facing CIDRalpha1.4
+# 5. CV_EBH1_648_658 (11 CA): N-terminal EB/EBS helix
+CV_GROUPS: tuple[tuple[str, tuple[int, int]], ...] = (
+    ("CV_H1_654_657", (654, 657)),
+    ("CV_H2END_674_678", (674, 678)),
+    ("CV_H2MID_664_667", (664, 667)),
+    ("CV_DBL_320_365", (320, 365)),
+    ("CV_EBH1_648_658", (648, 658)),
+)
+
+
+def parse_gro_ca_indices(gro_path: Path) -> dict[int, int]:
+    """Return {resid: 1_based_atom_index} for CA atoms of protein residues 1..719 in a .gro file."""
+    lines = gro_path.read_text().splitlines()
+    if len(lines) < 3:
+        raise SystemExit(f"Malformed .gro file: {gro_path}")
+    n_atoms = int(lines[1].strip())
+    ca_map: dict[int, int] = {}
+    for line in lines[2 : 2 + n_atoms]:
+        resnr = int(line[0:5])
+        resname = line[5:10].strip()
+        atomname = line[10:15].strip()
+        atomnr = int(line[15:20])
+        if resname in ("SOL", "HOH", "NA", "CL", "NA+", "CL-", "K"):
+            continue
+        if 1 <= resnr <= 719 and atomname == "CA":
+            if resnr in ca_map:
+                raise SystemExit(f"Duplicate protein CA for residue {resnr} in {gro_path}")
+            ca_map[resnr] = atomnr
+    return ca_map
+
+
+def parse_ndx_sections(ndx_path: Path) -> list[tuple[str, list[int]]]:
+    """Parse GROMACS .ndx file into an ordered list of (group_name, [atom_indices])."""
+    sections: list[tuple[str, list[int]]] = []
+    cur_name: str | None = None
+    cur_vals: list[int] = []
+    for raw in ndx_path.read_text().splitlines():
+        s = raw.strip()
+        if not s:
+            continue
+        if s.startswith("[") and s.endswith("]"):
+            if cur_name is not None:
+                sections.append((cur_name, cur_vals))
+            cur_name = s[1:-1].strip()
+            cur_vals = []
+        elif cur_name is not None:
+            cur_vals.extend(int(tok) for tok in s.split())
+    if cur_name is not None:
+        sections.append((cur_name, cur_vals))
+    return sections
+
+
+def write_ndx(ndx_path: Path, sections: list[tuple[str, list[int]]]) -> None:
+    """Write GROMACS .ndx with standard 15-integers-per-line wrapping."""
+    lines: list[str] = []
+    for name, idxs in sections:
+        lines.append(f"[ {name} ]\n")
+        for i in range(0, len(idxs), 15):
+            chunk = idxs[i : i + 15]
+            lines.append(" ".join(f"{x:6d}" for x in chunk) + "\n")
+    ndx_path.write_text("".join(lines))
+
+
+def build_cv_groups(gro_path: Path) -> list[tuple[str, list[int]]]:
+    ca_map = parse_gro_ca_indices(gro_path)
+    out: list[tuple[str, list[int]]] = []
+    for gname, (r_lo, r_hi) in CV_GROUPS:
+        expected_n = r_hi - r_lo + 1
+        idxs: list[int] = []
+        for r in range(r_lo, r_hi + 1):
+            if r not in ca_map:
+                raise SystemExit(f"Missing CA atom for HB3VAR03 residue {r} in {gro_path}")
+            idxs.append(ca_map[r])
+        if len(idxs) != expected_n:
+            raise SystemExit(f"Group {gname} expected {expected_n} CAs, found {len(idxs)}")
+        out.append((gname, idxs))
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--gro", type=Path, required=True, help="Equilibrated .gro file (HB3VAR03 1-719)")
+    ap.add_argument("--in_ndx", type=Path, default=None, help="Existing make_ndx index file to extend")
+    ap.add_argument("--out_ndx", type=Path, required=True, help="Output index file path")
+    args = ap.parse_args()
+
+    if not args.gro.exists():
+        raise SystemExit(f"Missing .gro file: {args.gro}")
+
+    cv_names = {g for g, _ in CV_GROUPS}
+    sections: list[tuple[str, list[int]]] = []
+    if args.in_ndx is not None and args.in_ndx.exists():
+        sections = [(name, idxs) for name, idxs in parse_ndx_sections(args.in_ndx) if name not in cv_names]
+
+    new_groups = build_cv_groups(args.gro)
+    sections.extend(new_groups)
+    args.out_ndx.parent.mkdir(parents=True, exist_ok=True)
+    write_ndx(args.out_ndx, sections)
+
+    summary = ", ".join(f"{name}={len(idxs)}" for name, idxs in new_groups)
+    print(f"Wrote {args.out_ndx} with CV groups ({summary})")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+# Large MD trajectories, coordinates, checkpoints, and WHAM outputs stay on /tgen_labs, never in git.
+00-prep/
+01-smd/
+02-windows/
+03-wham/
+logs/
+*.xtc
+*.trr
+*.edr
+*.tpr
+*.cpt
+*.gro
+*.log
+*.xvg
+__pycache__/
