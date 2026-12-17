@@ -1,6 +1,8 @@
 # AlphaFold3 Complex Prediction and Hotspot Analysis for the 38 Callout Minibinders
 
-In our initial October 8 run (`pfemp1/af3_callouts38/`), AlphaFold3 predicted the 38 PepSeq callout minibinders in complex with CIDRalpha1.4 using `--norun_data_pipeline` and a single-sequence alignment on both chains. Omitting a multiple sequence alignment (MSA) left the 103-residue de novo minibinders well folded (median pLDDT 84), while starving the natural 252-residue CIDRalpha1.4 antigen of evolutionary covariation so that Chain A collapsed to a median pLDDT of 36 to 40 and lost its binding pocket.
+For a beginner-friendly, step-by-step guide explaining every file format (FASTA, PDB, JSON, mmCIF), SLURM flag, AlphaFold3 parameter, confidence metric, and VMD verification check in this pipeline, see [WALKTHROUGH.md](WALKTHROUGH.md).
+
+In our initial October 8 run (`pfemp1/af3_callouts38/`), AlphaFold3 predicted the 38 PepSeq callout minibinders in complex with CIDRalpha1.4 using `--norun_data_pipeline` and a single-sequence alignment on both chains. Omitting a multiple sequence alignment (MSA) left the 103-residue de novo minibinders well folded (median pLDDT 84), while leaving the natural 252-residue CIDRalpha1.4 antigen without evolutionary covariation so that Chain A collapsed to a median pLDDT of 36 to 40 and lost its binding pocket.
 
 This directory implements a two-stage AlphaFold3 workflow against HB3VAR03 CIDRalpha1.4 (`cidra1-4-hb3var03-hb3`). Stage 3a builds and caches the antigen MSA and PDB templates once on CPU and verifies standalone antigen folding against crystal `8VDL` Chain C before any complexes are launched. Stage 3b injects that cached antigen alignment into all 38 binder-antigen complexes while keeping the de novo minibinder chain alignment-free across 3 random seeds and 5 diffusion samples per seed (15 predicted structures per complex).
 
