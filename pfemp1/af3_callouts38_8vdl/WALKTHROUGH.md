@@ -95,6 +95,10 @@ Inside [hpc/stage3a_antigen_msa.sbatch](hpc/stage3a_antigen_msa.sbatch), `#SBATC
 #SBATCH -e logs/stage3a_msa_%j.err
 
 module load singularity
+SIF="${SIF:-/tgen_labs/altin/alphafold3/containers/alphafold_3.0.1.sif}"
+MODEL_DIR="${MODEL_DIR:-/ref_genomes/alphafold/alphafold3/models}"
+DB_DIR="${DB_DIR:-/ref_genomes/alphafold/alphafold3/}"
+
 singularity exec \
     -B /home,/scratch,/tgen_labs,/ref_genomes,/tmp \
     "${SIF}" \
@@ -106,11 +110,16 @@ singularity exec \
         --norun_inference
 ```
 
-| Flag in `stage3a_antigen_msa.sbatch` | Purpose |
+A Singularity `.sif` file packages AlphaFold3, Python, and all of its software libraries into one self-contained image so cluster system updates cannot break it. Because a container starts isolated from the cluster's filesystem, `-B /home,/scratch,/tgen_labs,/ref_genomes,/tmp` bind-mounts those host directories directly into the same paths inside the container without copying any data, letting AlphaFold3 read your inputs on `/tgen_labs`, scan databases on `/ref_genomes`, store temporary files in fast local `/tmp`, and write results straight back to `/tgen_labs`.
+
+| Flag or line in `stage3a_antigen_msa.sbatch` | Purpose |
 |---|---|
 | `#SBATCH -p compute --cpus-per-task=16 --mem=128G` | Runs database search on CPU nodes (`16` threads, `128` GB RAM) without holding a GPU idle. |
+| `#SBATCH -o logs/stage3a_msa_%j.out` and `-e ..._%j.err` | Captures terminal output and errors per job (`%j` expands to the job ID; `mkdir -p logs` ensures `logs/` exists first). |
 | `#SBATCH --no-requeue` | Prevents automatic job restarts on Gemini so scheduler job limits remain accurate. |
-| `singularity exec -B /home,/scratch,/tgen_labs,/ref_genomes,/tmp` | Runs the AlphaFold3 container while making shared cluster storage visible inside it (`-B`). |
+| `module load singularity` | Makes the `singularity` container command available inside the batch shell. |
+| `singularity exec -B /home,/scratch,/tgen_labs,/ref_genomes,/tmp "${SIF}"` | Runs a command inside the AlphaFold3 `.sif` container with those host directories bind-mounted at identical paths. |
+| `python /app/alphafold/run_alphafold.py` | Google DeepMind's built-in AlphaFold3 entrypoint inside the container (not a repository script). |
 | `--input_dir` and `--output_dir` | Built-in AlphaFold3 flags telling `run_alphafold.py` to process every `.json` in `05_af3/inputs/antigen` and write outputs to `05_af3/msa`. |
 | `--model_dir` and `--db_dir` | Built-in AlphaFold3 flags pointing to DeepMind's trained model weights and Gemini's shared sequence and PDB databases. |
 | `--norun_inference` | Stops after writing alignments and templates into `*_data.json` without running GPU folding. |
@@ -148,10 +157,12 @@ singularity exec --nv \
 
 | Flag in `stage3a_antigen_fold_qc.sbatch` | Purpose |
 |---|---|
-| `singularity exec --nv` | Gives the AlphaFold3 container access to the node's NVIDIA A100 GPU. |
+| `singularity exec --nv` | Exposes the host node's NVIDIA A100 GPU driver inside the container (omitted on CPU-only `compute` jobs). |
 | `--json_path "${MSA_JSON}"` | Points `run_alphafold.py` at one specific `.json` file (instead of looping over a folder via `--input_dir`). |
 | `--norun_data_pipeline` | Tells `run_alphafold.py` to skip sequence and template searching and fold from the alignments already stored in `*_data.json`. |
 | `--num_diffusion_samples 5` | Generates `5` separate coordinate predictions for each seed in `modelSeeds` (`3` seeds x `5` samples = `15` models). |
+
+The GPU batch script also sets `SINGULARITYENV_TMPDIR` and `SINGULARITYENV_XLA_CACHE_DIR` before calling `singularity exec`, forwarding node-local `/tmp` scratch and GPU compiler cache paths into the isolated container so concurrent jobs never collide on shared network storage.
 
 When the job finishes, check `logs/stage3a_foldqc_<jobid>.out` for `QC GATE: PASS`. That checks `pLDDT` (per-residue local confidence from `0` to `100` in the `.cif` B-factor column; median `93.5` overall and `96.6` in `648-678`) and `CA-RMSD` (average alpha-carbon distance in Angstroms after aligning onto `8VDL` Chain C; `1.41 A` over all `76` crystal residues and `1.22 A` on `648-678`). Before moving to Stage 3b, open `05_af3/outputs/antigen_qc/cidra1-4-hb3var03-hb3__antigen/cidra1-4-hb3var03-hb3__antigen_model.cif` alongside `pfemp1/data/8VDL.pdb` in VMD or ChimeraX and verify that `181-211` aligns onto `648-678`.
 
