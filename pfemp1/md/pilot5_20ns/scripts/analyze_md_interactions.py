@@ -186,10 +186,11 @@ def _analyze_frame(
     core_contact_count = 0
     tail_contact_count = 0
     min_dist_hb3: dict[int, float] = {r: math.inf for r in (652, 655, 656, 666)}
-    k73_d652_min = math.inf
+    k73_d652_min2 = math.inf
 
     for ra, (rna, aalist) in sorted(frame["A"].items()):
         hb3 = ra + hb3_offset
+        is_tracked = hb3 in min_dist_hb3
         tagged_a = [(an, _classify_atom(rna, an), xyz) for an, xyz in aalist]
         ax_c = (
             sum(x[2][0] for x in tagged_a) / len(tagged_a),
@@ -203,10 +204,10 @@ def _analyze_frame(
         has_hb_bb = False
         has_any = False
         partners: set[tuple[int, str]] = set()
-        res_min_d = math.inf
+        res_min_d2 = math.inf
 
         for rb, rnb, tagged_b, bx_c in b_entries:
-            if math.dist(ax_c, bx_c) > 22.0:
+            if not is_tracked and math.dist(ax_c, bx_c) > 22.0:
                 continue
             pair_any = False
             for an, ca, ax in tagged_a:
@@ -215,11 +216,13 @@ def _analyze_frame(
                     dy = ax[1] - bx[1]
                     dz = ax[2] - bx[2]
                     d2 = dx * dx + dy * dy + dz * dz
+                    if is_tracked and d2 < res_min_d2:
+                        res_min_d2 = d2
+                    if hb3 == 652 and rb == 73 and ca == "neg_o" and cb == "pos_n" and d2 < k73_d652_min2:
+                        k73_d652_min2 = d2
                     if d2 > HEAVY_CUTOFF * HEAVY_CUTOFF:
                         continue
                     d = math.sqrt(d2)
-                    if d < res_min_d:
-                        res_min_d = d
                     if d < HEAVY_CUTOFF:
                         has_any = True
                         pair_any = True
@@ -233,14 +236,11 @@ def _analyze_frame(
                             has_hb_bb = True
                         else:
                             has_hb_sc = True
-                    if hb3 == 652 and rb == 73 and ca == "neg_o" and cb == "pos_n":
-                        if d < k73_d652_min:
-                            k73_d652_min = d
             if pair_any:
                 partners.add((rb, AA3_TO_1.get(rnb, "X")))
 
-        if hb3 in min_dist_hb3:
-            min_dist_hb3[hb3] = res_min_d
+        if is_tracked:
+            min_dist_hb3[hb3] = math.sqrt(res_min_d2)
         if has_any:
             if hb3 <= 501 and hb3 >= 468:
                 tail_contact_count += 1
@@ -262,7 +262,7 @@ def _analyze_frame(
         "core_contacts": core_contact_count,
         "tail_contacts": tail_contact_count,
         "min_dist": min_dist_hb3,
-        "k73_d652_min": k73_d652_min,
+        "k73_d652_min": math.sqrt(k73_d652_min2) if math.isfinite(k73_d652_min2) else math.inf,
         "res_flags": res_flags,
     }
 

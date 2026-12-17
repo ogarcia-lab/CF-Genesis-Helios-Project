@@ -2,6 +2,8 @@
 
 ## Background
 
+This directory folds the `38` PepSeq synthesis callout minibinders in [inputs/binders.csv](inputs/binders.csv) (`18` cross-variant breadth hits, `10` top fold-change `CIDRalpha1.4` hits, and `10` top fold-change `CIDRalpha1.1` hits, grouped in [inputs/manifest.csv](inputs/manifest.csv)) bound to the `252`-residue `HB3VAR03 CIDRalpha1.4` target in [inputs/target_cidra1_4.fasta](inputs/target_cidra1_4.fasta). To apply the same workflow to a different antigen or minibinder set, replace the target FASTA sequence in Stage 3a to cache that antigen's `*_data.json` and supply your desired binder CSV in Stage 3b.
+
 AlphaFold3 predicts protein structures by combining amino acid sequences with multiple sequence alignments (MSAs) of related natural proteins and known experimental templates from the Protein Data Bank. When two positions mutate together across thousands of related natural sequences, those positions usually sit near each other in the folded protein, giving the model strong geometric distance constraints.
 
 Our two chains differ in how much evolutionary data they have. `CIDRalpha1.4` is a natural parasite domain with thousands of sequenced relatives, whereas our `103`-residue minibinders were designed from scratch and fold from sequence alone without natural alignments. In our October 8 run (`pfemp1/af3_callouts38`), `--norun_data_pipeline` skipped the database search before any alignment was gathered for `CIDRalpha1.4`, so the minibinders folded while the antigen lost its binding pocket.
@@ -14,9 +16,9 @@ All commands below start inside `pfemp1/af3_callouts38_8vdl/`. Each file extensi
 
 | File | Format | Contents |
 |---|---|---|
-| `inputs/target_cidra1_4.fasta` | FASTA | A `>` header line followed by single-letter codes for the `252`-residue `CIDRalpha1.4` target. |
-| `inputs/binders.csv` | CSV | Names, PepSeq selection groups, and `103`-residue sequences for the `38` minibinders. |
-| `../data/8VDL.pdb` | PDB | Crystal coordinates of `HB3VAR03` `CIDRalpha1.4` (Chain C) bound to antibody Fab C7. |
+| [inputs/target_cidra1_4.fasta](inputs/target_cidra1_4.fasta) | FASTA | A `>` header line followed by single-letter codes for the `252`-residue `CIDRalpha1.4` target. |
+| [inputs/binders.csv](inputs/binders.csv) and [inputs/manifest.csv](inputs/manifest.csv) | CSV | Names, `103`-residue sequences, and PepSeq selection groups for the `38` minibinders. |
+| [../data/8VDL.pdb](../data/8VDL.pdb) | PDB | Crystal coordinates of `HB3VAR03` `CIDRalpha1.4` (Chain C) bound to antibody Fab C7. |
 | `05_af3/inputs/.../*.json` | JSON | Job name, random seeds, sequences, and cached alignments read by AlphaFold3. |
 | `*_model.cif` | mmCIF | Predicted `(x, y, z)` atomic coordinates in Angstroms and per-residue `pLDDT` confidence scores. |
 
@@ -29,6 +31,22 @@ python3 scripts/prepare_inputs.py
 python3 scripts/verify_8vdl_mapping.py
 ```
 
+## Python Helper Scripts
+
+None of these Python scripts run AlphaFold3 itself; they automate building the `.json` inputs and measuring the `.cif` and `.json` outputs so you do not have to prepare `38` inputs or score `570` models by hand.
+
+| Script | Reads | What it does and writes |
+|---|---|---|
+| [scripts/prepare_inputs.py](scripts/prepare_inputs.py) | `panel6.fasta`, PepSeq callout CSVs, callout zip | Extracts and cross-checks sequences into [inputs/target_cidra1_4.fasta](inputs/target_cidra1_4.fasta), [inputs/binders.csv](inputs/binders.csv), and [inputs/manifest.csv](inputs/manifest.csv). |
+| [scripts/verify_8vdl_mapping.py](scripts/verify_8vdl_mapping.py) | [../data/8VDL.pdb](../data/8VDL.pdb), [inputs/target_cidra1_4.fasta](inputs/target_cidra1_4.fasta) | Checks the `-467` residue shift and Fab C7 contacts (`< 4.5 A`), writing [inputs/residue_map.json](inputs/residue_map.json). |
+| [scripts/emit_stage3a_antigen.py](scripts/emit_stage3a_antigen.py) | [inputs/target_cidra1_4.fasta](inputs/target_cidra1_4.fasta) | Packages the single Chain A sequence and random seeds into the Stage 3a input JSON. |
+| [scripts/qc_stage3a_antigen.py](scripts/qc_stage3a_antigen.py) | Stage 3a `*_data.json`, fold CIFs, [../data/8VDL.pdb](../data/8VDL.pdb) | Prints MSA sequence depth, templates, `pLDDT`, `8VDL` `CA-RMSD`, and `QC GATE: PASS`. |
+| [scripts/build_stage3b_complex_jsons.py](scripts/build_stage3b_complex_jsons.py) | Stage 3a `*_data.json`, [inputs/binders.csv](inputs/binders.csv) | Writes and validates the `38` paired JSONs with cached Chain A alignments and empty Chain B alignments. |
+| [scripts/analyze_callouts38_complexes.py](scripts/analyze_callouts38_complexes.py) | All `570` complex CIFs and confidence JSONs | Computes `ipTM`, `PAE`, hotspot distances, and Fab clashes into `06_metrics/` CSVs and MD report. |
+| [scripts/print_summary.py](scripts/print_summary.py) | [06_metrics/callouts38_af3_summary.csv](06_metrics/callouts38_af3_summary.csv) | Formats and prints a compact terminal table ranking all `38` complexes. |
+| [scripts/prep_vmd_complex.py](scripts/prep_vmd_complex.py) | Top-ranked `*_model.cif`, [../data/8VDL.pdb](../data/8VDL.pdb) | Aligns predicted complexes onto `8VDL` Chain C and exports `.pdb` files for VMD inspection. |
+| [scripts/cluster_binding_modes.py](scripts/cluster_binding_modes.py) | All `570` sample CIFs, [inputs/manifest.csv](inputs/manifest.csv) | Computes 15-sample pose `CA-RMSD`, per-residue `pLDDT`, and `502-719` core vs. `468-501` tail contacts into `callouts38_binding_modes.csv`. |
+
 ## Stage 3a: Antigen Alignment and Standalone Control
 
 First package the `252`-residue target sequence into an input JSON file (`05_af3/inputs/antigen/cidra1-4-hb3var03-hb3__antigen.json`) using three random seeds (`1`, `2`, `3`), each of which will produce five structures (`15` total models):
@@ -37,11 +55,55 @@ First package the `252`-residue target sequence into an input JSON file (`05_af3
 python3 scripts/emit_stage3a_antigen.py --seeds 1 2 3
 ```
 
+That writes the starting AlphaFold3 input JSON (`cidra1-4-hb3var03-hb3__antigen.json`):
+
+```json
+{
+  "name": "cidra1-4-hb3var03-hb3__antigen",
+  "modelSeeds": [1, 2, 3],
+  "sequences": [
+    {
+      "protein": {
+        "id": "A",
+        "sequence": "PDCGVECKNETCTPKTVIYPDCGKNEKYEPPGD..."
+      }
+    }
+  ],
+  "dialect": "alphafold3",
+  "version": 1
+}
+```
+
 Leaving out `unpairedMsa`, `pairedMsa`, and `templates` in that initial JSON tells AlphaFold3 to run its sequence and template search automatically. Submit the processor-only search on Gemini:
 
 ```bash
 mkdir -p logs
 sbatch hpc/stage3a_antigen_msa.sbatch $(pwd)
+```
+
+Inside [hpc/stage3a_antigen_msa.sbatch](hpc/stage3a_antigen_msa.sbatch), `#SBATCH` headers ask the SLURM scheduler for CPU resources and `singularity exec` runs the container with `--norun_inference`:
+
+```bash
+#!/usr/bin/env bash
+#SBATCH -J af3_c38_msa
+#SBATCH -p compute
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=128G
+#SBATCH -t 6:00:00
+#SBATCH --no-requeue
+#SBATCH -o logs/stage3a_msa_%j.out
+#SBATCH -e logs/stage3a_msa_%j.err
+
+module load singularity
+singularity exec \
+    -B /home,/scratch,/tgen_labs,/ref_genomes,/tmp \
+    "${SIF}" \
+    python /app/alphafold/run_alphafold.py \
+        --input_dir    "${IN_DIR}" \
+        --model_dir    "${MODEL_DIR}" \
+        --db_dir       "${DB_DIR}" \
+        --output_dir   "${OUT_DIR}" \
+        --norun_inference
 ```
 
 | Flag in `stage3a_antigen_msa.sbatch` | Purpose |
@@ -57,6 +119,29 @@ Next run the standalone antigen fold on one graphics processor to verify that th
 
 ```bash
 sbatch hpc/stage3a_antigen_fold_qc.sbatch $(pwd)
+```
+
+Here [hpc/stage3a_antigen_fold_qc.sbatch](hpc/stage3a_antigen_fold_qc.sbatch) switches to a GPU node (`-p gpu-a100 --gres=gpu:1`) and skips the search step:
+
+```bash
+#SBATCH -J af3_c38_agqc
+#SBATCH -p gpu-a100
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
+#SBATCH -t 2:00:00
+#SBATCH --no-requeue
+
+singularity exec --nv \
+    -B /home,/scratch,/tgen_labs,/ref_genomes,/tmp \
+    "${SIF}" \
+    python /app/alphafold/run_alphafold.py \
+        --json_path    "${MSA_JSON}" \
+        --model_dir    "${MODEL_DIR}" \
+        --db_dir       "${DB_DIR}" \
+        --output_dir   "${OUT_DIR}" \
+        --norun_data_pipeline \
+        --num_diffusion_samples 5
 ```
 
 | Flag in `stage3a_antigen_fold_qc.sbatch` | Purpose |
@@ -79,7 +164,38 @@ python3 scripts/build_stage3b_complex_jsons.py \
 python3 scripts/build_stage3b_complex_jsons.py --validate_only
 ```
 
-Chain A receives the cached `unpairedMsa`, `pairedMsa`, and `templates` from Stage 3a, whereas Chain B keeps empty alignment strings (`""`) and an empty template list (`[]`) because the synthetic minibinders have no natural homologs. Submit the GPU array job and wait for all `38` top models:
+Each resulting complex JSON (`05_af3/inputs/complexes/dp4-15715__cidra1-4-hb3var03-hb3.json`) pairs the alignment-backed antigen (Chain A) with an alignment-free synthetic minibinder (Chain B):
+
+```json
+{
+  "name": "dp4-15715__cidra1-4-hb3var03-hb3",
+  "modelSeeds": [1, 2, 3],
+  "sequences": [
+    {
+      "protein": {
+        "id": "A",
+        "sequence": "PDCGVECKNETCTPKTVIYPDCGKNEKYEPPGD...",
+        "unpairedMsa": ">query\nPDCGVECKNE...\n...2,335 sequences...",
+        "pairedMsa": ">query\nPDCGVECKNE...\n...2,744 sequences...",
+        "templates": [ "...4 PDB templates (4V3D, 4V3E, 3C64, 5LGD)..." ]
+      }
+    },
+    {
+      "protein": {
+        "id": "B",
+        "sequence": "GAKAKITDKKVGNETTDLTVDCTLPNSITTEDQ...",
+        "unpairedMsa": "",
+        "pairedMsa": "",
+        "templates": []
+      }
+    }
+  ],
+  "dialect": "alphafold3",
+  "version": 2
+}
+```
+
+Submit the GPU array job ([hpc/stage3b_complex_array.sbatch](hpc/stage3b_complex_array.sbatch)) and wait for all `38` top models:
 
 ```bash
 sbatch hpc/stage3b_complex_array.sbatch $(pwd)
