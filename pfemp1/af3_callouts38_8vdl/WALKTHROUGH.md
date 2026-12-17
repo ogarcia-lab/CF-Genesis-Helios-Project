@@ -81,7 +81,7 @@ mkdir -p logs
 sbatch hpc/stage3a_antigen_msa.sbatch $(pwd)
 ```
 
-Inside [hpc/stage3a_antigen_msa.sbatch](hpc/stage3a_antigen_msa.sbatch), `#SBATCH` headers ask the SLURM scheduler for CPU resources and `singularity exec` runs the container with `--norun_inference`:
+Inside [hpc/stage3a_antigen_msa.sbatch](hpc/stage3a_antigen_msa.sbatch), `#SBATCH` headers ask the SLURM scheduler for CPU resources, and `singularity exec` launches Google DeepMind's official AlphaFold3 program (`/app/alphafold/run_alphafold.py`, pre-installed inside the `alphafold_3.0.1.sif` container rather than a script we wrote). Every command-line flag passed to `run_alphafold.py` is a built-in AlphaFold3 option:
 
 ```bash
 #!/usr/bin/env bash
@@ -111,6 +111,8 @@ singularity exec \
 | `#SBATCH -p compute --cpus-per-task=16 --mem=128G` | Runs database search on CPU nodes (`16` threads, `128` GB RAM) without holding a GPU idle. |
 | `#SBATCH --no-requeue` | Prevents automatic job restarts on Gemini so scheduler job limits remain accurate. |
 | `singularity exec -B /home,/scratch,/tgen_labs,/ref_genomes,/tmp` | Runs the AlphaFold3 container while making shared cluster storage visible inside it (`-B`). |
+| `--input_dir` and `--output_dir` | Built-in AlphaFold3 flags telling `run_alphafold.py` to process every `.json` in `05_af3/inputs/antigen` and write outputs to `05_af3/msa`. |
+| `--model_dir` and `--db_dir` | Built-in AlphaFold3 flags pointing to DeepMind's trained model weights and Gemini's shared sequence and PDB databases. |
 | `--norun_inference` | Stops after writing alignments and templates into `*_data.json` without running GPU folding. |
 
 Monitor the queue with `squeue -u $USER`, then inspect `logs/stage3a_msa_<jobid>.out` where `qc_stage3a_antigen.py` checks `05_af3/msa/cidra1-4-hb3var03-hb3__antigen/cidra1-4-hb3var03-hb3__antigen_data.json`. It should report `2,335` unpaired sequences, `2,744` paired sequences, and `4` templates (`4V3D`, `4V3E`, `3C64`, `5LGD`); `8VDL` is absent because Gemini's PDB mirror cutoff is September 28, 2022 (`8VDL` was released October 9, 2024).
@@ -147,8 +149,9 @@ singularity exec --nv \
 | Flag in `stage3a_antigen_fold_qc.sbatch` | Purpose |
 |---|---|
 | `singularity exec --nv` | Gives the AlphaFold3 container access to the node's NVIDIA A100 GPU. |
-| `--json_path ... --norun_data_pipeline` | Reads the cached `*_data.json` directly and skips repeating the CPU database search. |
-| `--num_diffusion_samples 5` | Generates `5` candidate coordinate sets for each of the `3` random seeds (`15` structures). |
+| `--json_path "${MSA_JSON}"` | Points `run_alphafold.py` at one specific `.json` file (instead of looping over a folder via `--input_dir`). |
+| `--norun_data_pipeline` | Tells `run_alphafold.py` to skip sequence and template searching and fold from the alignments already stored in `*_data.json`. |
+| `--num_diffusion_samples 5` | Generates `5` separate coordinate predictions for each seed in `modelSeeds` (`3` seeds x `5` samples = `15` models). |
 
 When the job finishes, check `logs/stage3a_foldqc_<jobid>.out` for `QC GATE: PASS`. That checks `pLDDT` (per-residue local confidence from `0` to `100` in the `.cif` B-factor column; median `93.5` overall and `96.6` in `648-678`) and `CA-RMSD` (average alpha-carbon distance in Angstroms after aligning onto `8VDL` Chain C; `1.41 A` over all `76` crystal residues and `1.22 A` on `648-678`). Before moving to Stage 3b, open `05_af3/outputs/antigen_qc/cidra1-4-hb3var03-hb3__antigen/cidra1-4-hb3var03-hb3__antigen_model.cif` alongside `pfemp1/data/8VDL.pdb` in VMD or ChimeraX and verify that `181-211` aligns onto `648-678`.
 
