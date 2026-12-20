@@ -1,4 +1,4 @@
-title                   = Umbrella window NPT (10 ns at 300 K, 1 bar) along xi_epi
+title                   = Umbrella window NPT (10 ns at 300 K, 1 bar) along xi_core
 
 integrator              = md
 nsteps                  = 5000000
@@ -44,20 +44,19 @@ gen_vel                 = yes
 gen_temp                = 300
 gen_seed                = -1
 
-; Harmonic umbrella restraint on xi_epi = d1 - d2; d3 monitored unbiased as passive coord4
+; Harmonic umbrella restraint on xi_core = dA - dB; d_dbl_core monitored unbiased as passive coord4
 pull                    = yes
 pull-ncoords            = 4
-pull-ngroups            = 5
+pull-ngroups            = 4
 pull-nstxout            = 500
 pull-nstfout            = 500
 
-pull-group1-name        = CV_H1_654_657
-pull-group2-name        = CV_H2END_674_678
-pull-group3-name        = CV_H2MID_664_667
+pull-group1-name        = CV_HAIRPIN_655_668
+pull-group2-name        = CV_CORE_CH3_702_709
+pull-group3-name        = CV_CORE_CH1_573_580
 pull-group4-name        = CV_DBL_320_365
-pull-group5-name        = CV_EBH1_648_658
 
-; coord1: d1 = COM(654-657) -- COM(674-678) [nm], passive component x1
+; coord1: dA = COM(655-668) -- COM(702-709) [nm], passive component x1
 pull-coord1-type        = umbrella
 pull-coord1-geometry    = distance
 pull-coord1-dim         = Y Y Y
@@ -67,7 +66,7 @@ pull-coord1-init        = 0.0
 pull-coord1-rate        = 0.0
 pull-coord1-k           = 0.0
 
-; coord2: d2 = COM(654-657) -- COM(664-667) [nm], passive component x2
+; coord2: dB = COM(655-668) -- COM(573-580) [nm], passive component x2
 pull-coord2-type        = umbrella
 pull-coord2-geometry    = distance
 pull-coord2-dim         = Y Y Y
@@ -77,7 +76,7 @@ pull-coord2-init        = 0.0
 pull-coord2-rate        = 0.0
 pull-coord2-k           = 0.0
 
-; coord3: xi_epi = x1 - x2 [nm], restrained at window center
+; coord3: xi_core = x1 - x2 [nm], restrained at window center
 pull-coord3-type        = umbrella
 pull-coord3-geometry    = transformation
 pull-coord3-expression  = x1 - x2
@@ -86,11 +85,11 @@ pull-coord3-init        = __XI_TARGET__
 pull-coord3-rate        = 0.0
 pull-coord3-k           = __K_FORCE__
 
-; coord4: d3 = COM(320-365) -- COM(648-658) [nm], unbiased orthogonal monitor (k = 0)
+; coord4: d_dbl_core = COM(320-365) -- COM(573-580) [nm], unbiased orthogonal monitor (k = 0)
 pull-coord4-type        = umbrella
 pull-coord4-geometry    = distance
 pull-coord4-dim         = Y Y Y
-pull-coord4-groups      = 4 5
+pull-coord4-groups      = 4 3
 pull-coord4-start       = no
 pull-coord4-init        = 0.0
 pull-coord4-rate        = 0.0

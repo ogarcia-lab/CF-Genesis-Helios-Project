@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Select SMD timestamps closest to each umbrella window target xi_epi and emit window .mdp files.
+"""Select SMD timestamps closest to each umbrella window target xi_core and emit window .mdp files.
 
-Pure Python 3 standard library. Reads 01-smd/smd_pullx.xvg (col 0 = time ps, col 3 = xi_epi nm,
-col 4 = d3 nm) and inputs/windows_20.csv, verifies monotonic coverage within max_gap_nm,
+Pure Python 3 standard library. Reads 01-smd/smd_pullx.xvg (col 0 = time ps, col 3 = xi_core nm,
+col 4 = d_dbl_core nm) and inputs/windows_20.csv, verifies monotonic coverage within max_gap_nm,
 writes 01-smd/window_seed_times.csv, and writes 02-windows/wXX/us.mdp from template.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 def parse_pullx_xvg(xvg_path: Path) -> list[tuple[float, float, float]]:
-    """Parse (time_ps, xi_epi_nm, d3_nm) rows from GROMACS 4-coord pullx.xvg."""
+    """Parse (time_ps, xi_core_nm, d_dbl_nm) rows from GROMACS 4-coord pullx.xvg."""
     rows: list[tuple[float, float, float]] = []
     for raw in xvg_path.read_text().splitlines():
         s = raw.strip()
@@ -25,8 +25,8 @@ def parse_pullx_xvg(xvg_path: Path) -> list[tuple[float, float, float]]:
             raise SystemExit(f"Expected >= 5 columns (time, x1, x2, x3, x4) in {xvg_path}, got: {s}")
         t_ps = float(parts[0])
         xi_nm = float(parts[3])
-        d3_nm = float(parts[4])
-        rows.append((t_ps, xi_nm, d3_nm))
+        d_dbl_nm = float(parts[4])
+        rows.append((t_ps, xi_nm, d_dbl_nm))
     if not rows:
         raise SystemExit(f"No numeric data rows parsed from {xvg_path}")
     return rows
@@ -66,7 +66,7 @@ def main() -> None:
         k_force = float(row["k_kj_mol_nm2"])
 
         best_row = min(trace, key=lambda r: abs(r[1] - xi_target))
-        t_seed, xi_actual, d3_actual = best_row
+        t_seed, xi_actual, d_dbl_actual = best_row
         gap = abs(xi_actual - xi_target)
         if gap > args.max_gap_nm:
             raise SystemExit(
@@ -94,7 +94,7 @@ def main() -> None:
                 "k_kj_mol_nm2": f"{k_force:.1f}",
                 "seed_time_ps": f"{t_seed:.1f}",
                 "seed_xi_nm": f"{xi_actual:.4f}",
-                "seed_d3_nm": f"{d3_actual:.4f}",
+                "seed_d_dbl_nm": f"{d_dbl_actual:.4f}",
                 "abs_gap_nm": f"{gap:.4f}",
             }
         )

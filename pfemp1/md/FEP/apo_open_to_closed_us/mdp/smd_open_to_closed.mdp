@@ -1,4 +1,4 @@
-title                   = Steered NPT MD: apo HB3VAR03 1-719 open to closed (10 ns at 300 K, 1 bar)
+title                   = Steered NPT MD: apo HB3VAR03 1-719 open to closed along xi_core (10 ns at 300 K, 1 bar)
 
 integrator              = md
 nsteps                  = 5000000
@@ -13,7 +13,7 @@ nstlog                  = 5000
 nstcomm                 = 100
 comm-mode               = Linear
 
-continuation            = yes
+continuation            = no
 constraint_algorithm    = lincs
 constraints             = h-bonds
 lincs_iter              = 1
@@ -34,28 +34,29 @@ tc-grps                 = Protein non-Protein
 tau-t                   = 1.0     1.0
 ref-t                   = 300     300
 
-pcoupl                  = Parrinello-Rahman
+pcoupl                  = C-rescale
 tau-p                   = 2.0
 compressibility         = 4.5e-5
 ref-p                   = 1.0
 
 pbc                     = xyz
-gen_vel                 = no
+gen_vel                 = yes
+gen_temp                = 300
+gen_seed                = -1
 
-; Native GROMACS 2026.3 reaction coordinate xi_epi = d1 - d2 plus gentle DBLalpha wall guide d3
+; Native GROMACS 2026.3 core-anchored coordinate xi_core = dA - dB plus decoupled DBLalpha guide d_dbl_core
 pull                    = yes
 pull-ncoords            = 4
-pull-ngroups            = 5
+pull-ngroups            = 4
 pull-nstxout            = 500
 pull-nstfout            = 500
 
-pull-group1-name        = CV_H1_654_657
-pull-group2-name        = CV_H2END_674_678
-pull-group3-name        = CV_H2MID_664_667
+pull-group1-name        = CV_HAIRPIN_655_668
+pull-group2-name        = CV_CORE_CH3_702_709
+pull-group3-name        = CV_CORE_CH1_573_580
 pull-group4-name        = CV_DBL_320_365
-pull-group5-name        = CV_EBH1_648_658
 
-; coord1: d1 = COM(654-657) -- COM(674-678) [nm], passive component x1
+; coord1: dA = COM(655-668) -- COM(702-709) [nm], passive component x1
 pull-coord1-type        = umbrella
 pull-coord1-geometry    = distance
 pull-coord1-dim         = Y Y Y
@@ -65,7 +66,7 @@ pull-coord1-init        = 0.0
 pull-coord1-rate        = 0.0
 pull-coord1-k           = 0.0
 
-; coord2: d2 = COM(654-657) -- COM(664-667) [nm], passive component x2
+; coord2: dB = COM(655-668) -- COM(573-580) [nm], passive component x2
 pull-coord2-type        = umbrella
 pull-coord2-geometry    = distance
 pull-coord2-dim         = Y Y Y
@@ -75,21 +76,21 @@ pull-coord2-init        = 0.0
 pull-coord2-rate        = 0.0
 pull-coord2-k           = 0.0
 
-; coord3: xi_epi = x1 - x2 [nm], steered smoothly from ~+0.65 nm down to ~-0.30 nm over 10 ns
+; coord3: xi_core = x1 - x2 [nm], steered smoothly from ~+0.586 nm down to ~-0.914 nm reference over 10 ns
 pull-coord3-type        = umbrella
 pull-coord3-geometry    = transformation
 pull-coord3-expression  = x1 - x2
 pull-coord3-start       = yes
 pull-coord3-init        = 0.0
-pull-coord3-rate        = -0.000095
-pull-coord3-k           = 1500.0
+pull-coord3-rate        = -0.000150
+pull-coord3-k           = 2000.0
 
-; coord4: d3 = COM(320-365) -- COM(648-658) [nm], gently steered from ~2.40 nm down to ~1.60 nm
+; coord4: d_dbl_core = COM(320-365) -- COM(573-580) [nm], decoupled DBLalpha guide (~2.047 -> ~1.447 nm)
 pull-coord4-type        = umbrella
 pull-coord4-geometry    = distance
 pull-coord4-dim         = Y Y Y
-pull-coord4-groups      = 4 5
+pull-coord4-groups      = 4 3
 pull-coord4-start       = yes
 pull-coord4-init        = 0.0
-pull-coord4-rate        = -0.000080
+pull-coord4-rate        = -0.000060
 pull-coord4-k           = 500.0

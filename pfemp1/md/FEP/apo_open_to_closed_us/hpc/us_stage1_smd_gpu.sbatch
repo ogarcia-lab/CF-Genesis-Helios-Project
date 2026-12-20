@@ -9,9 +9,9 @@
 #SBATCH -o logs/us_smd_%j.out
 #SBATCH -e logs/us_smd_%j.err
 
-# Stage 1 (GPU): Run 10 ns steered NPT MD from equilibrated apo_open (HB3VAR03 1-719) toward
-# the closed state along xi_epi = d1 - d2 (plus gentle d3 wall guide), select 20 window seed
-# frames, and extract init.gro + us.mdp for Stage 2 umbrella sampling.
+# Stage 1 (GPU): Run 10 ns steered NPT MD from 50-ns equilibrated apo_open (HB3VAR03 1-719)
+# toward the closed state along xi_core = dA - dB (plus decoupled d_dbl_core wall guide),
+# select 20 window seed frames, and extract init.gro + us.mdp for Stage 2 umbrella sampling.
 #
 # Usage (from pfemp1/md/FEP/apo_open_to_closed_us):
 #   mkdir -p logs
@@ -27,8 +27,7 @@ source "${RUN_DIR}/hpc/gmx_env.sh"
 APO_OPEN_DIR="$(python3 -c "import os; print(os.path.abspath(os.path.join('${RUN_DIR}', '../../apo_hb3var03_1_719/hb3var03_1_719__apo_open')))")"
 SRC_TOP="${APO_OPEN_DIR}/00-prep/topol.top"
 SRC_POSRE="${APO_OPEN_DIR}/00-prep/posre.itp"
-SRC_EQUI_GRO="${APO_OPEN_DIR}/01-em+equi/equi/equi.gro"
-SRC_EQUI_CPT="${APO_OPEN_DIR}/01-em+equi/equi/equi.cpt"
+SRC_START_GRO="${APO_OPEN_DIR}/02-MD/prod.gro"
 
 MANIFEST="${RUN_DIR}/inputs/windows_20.csv"
 SMD_MDP="${RUN_DIR}/mdp/smd_open_to_closed.mdp"
@@ -36,7 +35,7 @@ US_MDP_TMPL="${RUN_DIR}/mdp/us_window_template.mdp"
 BUILD_NDX_PY="${RUN_DIR}/scripts/build_cv_index.py"
 EXTRACT_PY="${RUN_DIR}/scripts/extract_us_windows.py"
 
-for req in "${SRC_TOP}" "${SRC_EQUI_GRO}" "${SRC_EQUI_CPT}" "${MANIFEST}" "${SMD_MDP}" "${US_MDP_TMPL}" "${BUILD_NDX_PY}" "${EXTRACT_PY}"; do
+for req in "${SRC_TOP}" "${SRC_START_GRO}" "${MANIFEST}" "${SMD_MDP}" "${US_MDP_TMPL}" "${BUILD_NDX_PY}" "${EXTRACT_PY}"; do
     if [[ ! -f "${req}" ]]; then
         echo "Missing required file: ${req}" >&2
         exit 1
@@ -52,16 +51,15 @@ cp "${SRC_TOP}" "${PREP_DIR}/topol.top"
 if [[ -f "${SRC_POSRE}" ]]; then
     cp "${SRC_POSRE}" "${PREP_DIR}/posre.itp"
 fi
-cp "${SRC_EQUI_GRO}" "${PREP_DIR}/start_open_equi.gro"
-cp "${SRC_EQUI_CPT}" "${PREP_DIR}/start_open_equi.cpt"
+cp "${SRC_START_GRO}" "${PREP_DIR}/start_open_50ns.gro"
 
 echo "HOST=$(hostname)  PARTITION=${SLURM_JOB_PARTITION:-?}  RUN_DIR=${RUN_DIR}"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
 date
 
-printf "q\n" | run_gmx make_ndx -f "${PREP_DIR}/start_open_equi.gro" -o "${PREP_DIR}/index_cv.ndx"
+printf "q\n" | run_gmx make_ndx -f "${PREP_DIR}/start_open_50ns.gro" -o "${PREP_DIR}/index_cv.ndx"
 python3 "${BUILD_NDX_PY}" \
-    --gro "${PREP_DIR}/start_open_equi.gro" \
+    --gro "${PREP_DIR}/start_open_50ns.gro" \
     --in_ndx "${PREP_DIR}/index_cv.ndx" \
     --out_ndx "${PREP_DIR}/index_cv.ndx"
 
@@ -69,8 +67,7 @@ cd "${SMD_DIR}"
 if [[ ! -f smd.tpr ]]; then
     run_gmx grompp \
         -f "${SMD_MDP}" \
-        -c "${PREP_DIR}/start_open_equi.gro" \
-        -t "${PREP_DIR}/start_open_equi.cpt" \
+        -c "${PREP_DIR}/start_open_50ns.gro" \
         -p "${PREP_DIR}/topol.top" \
         -n "${PREP_DIR}/index_cv.ndx" \
         -o smd.tpr \

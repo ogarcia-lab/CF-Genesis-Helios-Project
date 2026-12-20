@@ -10,7 +10,7 @@
 #SBATCH -o logs/us_win_%A_%a.out
 #SBATCH -e logs/us_win_%A_%a.err
 
-# Stage 2 (GPU): Run 10 ns restrained NPT umbrella window for w01..w20 along xi_epi = d1 - d2.
+# Stage 2 (GPU): Run 10 ns restrained NPT umbrella window for w01..w20 along xi_core = dA - dB.
 # Uses --array=1-20%4 to stay cleanly within the 8-GPU account ceiling.
 #
 # Usage (from pfemp1/md/FEP/apo_open_to_closed_us, after us_stage1_smd_gpu.sbatch completes):

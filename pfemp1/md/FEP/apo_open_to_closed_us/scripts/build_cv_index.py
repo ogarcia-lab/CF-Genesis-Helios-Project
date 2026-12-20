@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Append the 5 formal apo open-to-closed CA CV groups to a GROMACS .ndx file.
+"""Append the 4 v2 core-anchored apo open-to-closed CA CV groups to a GROMACS .ndx file.
 
 Pure Python 3 standard library. Reads a GROMACS .gro structure (1-based HB3VAR03 1-719),
-extracts CA atom indices for the five pull groups, validates exact atom counts, and updates
+extracts CA atom indices for the four v2 pull groups, validates exact atom counts, and updates
 an existing index.ndx idempotently (replacing any prior CV_* groups).
 """
 
@@ -11,18 +11,16 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-# Group definitions in HB3VAR03 (1-719) residue numbering:
-# 1. CV_H1_654_657   (4 CA): F655/F656 helix turn
-# 2. CV_H2END_674_678 (5 CA): C-terminal EB/EBS turn
-# 3. CV_H2MID_664_667 (4 CA): E666 helix turn
-# 4. CV_DBL_320_365  (46 CA): NTS-DBLalpha steric wall facing CIDRalpha1.4
-# 5. CV_EBH1_648_658 (11 CA): N-terminal EB/EBS helix
+# Group definitions in HB3VAR03 (1-719) residue numbering (v2 core-anchored CV):
+# 1. CV_HAIRPIN_655_668  (14 CA): EB/EBS hairpin span carrying F655, F656, and E666
+# 2. CV_CORE_CH3_702_709 ( 8 CA): Rigid CIDR core helix 3 segment approached during closure
+# 3. CV_CORE_CH1_573_580 ( 8 CA): Rigid CIDR core helix 1 segment moved away from during closure
+# 4. CV_DBL_320_365      (46 CA): NTS-DBLalpha steric wall facing CIDRalpha1.4
 CV_GROUPS: tuple[tuple[str, tuple[int, int]], ...] = (
-    ("CV_H1_654_657", (654, 657)),
-    ("CV_H2END_674_678", (674, 678)),
-    ("CV_H2MID_664_667", (664, 667)),
+    ("CV_HAIRPIN_655_668", (655, 668)),
+    ("CV_CORE_CH3_702_709", (702, 709)),
+    ("CV_CORE_CH1_573_580", (573, 580)),
     ("CV_DBL_320_365", (320, 365)),
-    ("CV_EBH1_648_658", (648, 658)),
 )
 
 
@@ -105,10 +103,9 @@ def main() -> None:
     if not args.gro.exists():
         raise SystemExit(f"Missing .gro file: {args.gro}")
 
-    cv_names = {g for g, _ in CV_GROUPS}
     sections: list[tuple[str, list[int]]] = []
     if args.in_ndx is not None and args.in_ndx.exists():
-        sections = [(name, idxs) for name, idxs in parse_ndx_sections(args.in_ndx) if name not in cv_names]
+        sections = [(name, idxs) for name, idxs in parse_ndx_sections(args.in_ndx) if not name.startswith("CV_")]
 
     new_groups = build_cv_groups(args.gro)
     sections.extend(new_groups)

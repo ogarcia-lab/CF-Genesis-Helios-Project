@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Run log-space histogram WHAM along xi_epi across umbrella windows with block convergence checks.
+"""Run log-space histogram WHAM along xi_core across umbrella windows with block convergence checks.
 
 Pure Python 3 standard library. Reads 02-windows/wXX/us_pullx.xvg, checks adjacent window
-histogram overlap, computes the 1D PMF along xi_epi = d1 - d2 with half-block uncertainty,
-and reports orthogonal DBLalpha wall distance (d3) means per window.
+histogram overlap, computes the 1D PMF along xi_core = dA - dB with half-block uncertainty,
+and reports orthogonal DBLalpha-to-core distance (d_dbl_core) means per window.
 """
 
 from __future__ import annotations
@@ -93,8 +93,8 @@ def solve_wham(
         prob[b] = math.exp(log_p[b])
         pmf[b] = -kbt * log_p[b]
 
-    # Reference zero at minimum PMF in the open basin (xi >= 0.45 nm), fallback to global min
-    open_vals = [pmf[b] for b in active_bins if bin_centers[b] >= 0.45]
+    # Reference zero at minimum PMF in the open basin (xi_core >= 0.25 nm), fallback to global min
+    open_vals = [pmf[b] for b in active_bins if bin_centers[b] >= 0.25]
     ref_zero = min(open_vals) if open_vals else min(pmf[b] for b in active_bins)
     for b in active_bins:
         pmf[b] -= ref_zero
@@ -140,7 +140,7 @@ def main() -> None:
     full_data: list[tuple[str, float, float, list[float]]] = []
     half1_data: list[tuple[str, float, float, list[float]]] = []
     half2_data: list[tuple[str, float, float, list[float]]] = []
-    d3_by_win: dict[str, list[float]] = {}
+    d_dbl_by_win: dict[str, list[float]] = {}
     all_xi: list[float] = []
 
     for row in win_rows:
@@ -154,12 +154,12 @@ def main() -> None:
         if len(trace) < 10:
             raise SystemExit(f"Too few post-discard samples ({len(trace)}) in {pullx_path}")
         xs = [r[1] for r in trace]
-        d3s = [r[2] for r in trace]
+        d_dbls = [r[2] for r in trace]
         mid = len(xs) // 2
         full_data.append((wid, xi_target, k_val, xs))
         half1_data.append((wid, xi_target, k_val, xs[:mid]))
         half2_data.append((wid, xi_target, k_val, xs[mid:]))
-        d3_by_win[wid] = d3s
+        d_dbl_by_win[wid] = d_dbls
         all_xi.extend(xs)
 
     xi_lo = math.floor(min(all_xi) / args.bin_width) * args.bin_width
@@ -175,7 +175,7 @@ def main() -> None:
     diag_rows: list[dict[str, object]] = []
     for idx, (wid, xi_target, k_val, xs) in enumerate(full_data):
         xm, xs_sd = _mean_sd(xs)
-        dm, ds = _mean_sd(d3_by_win[wid])
+        dm, ds = _mean_sd(d_dbl_by_win[wid])
         ov_next = (
             _hist_overlap(xs, full_data[idx + 1][3], args.bin_width, xi_lo, n_bins)
             if idx + 1 < len(full_data)
@@ -189,8 +189,8 @@ def main() -> None:
                 "n_samples": len(xs),
                 "xi_mean_nm": round(xm, 4),
                 "xi_sd_nm": round(xs_sd, 4),
-                "d3_mean_nm": round(dm, 4),
-                "d3_sd_nm": round(ds, 4),
+                "d_dbl_mean_nm": round(dm, 4),
+                "d_dbl_sd_nm": round(ds, 4),
                 "overlap_with_next": "" if math.isnan(ov_next) else round(ov_next, 3),
             }
         )
@@ -205,7 +205,7 @@ def main() -> None:
         err = 0.5 * abs(h1_val - h2_val) if not (math.isnan(h1_val) or math.isnan(h2_val)) else math.nan
         pmf_rows.append(
             {
-                "xi_epi_nm": round(xb, 4),
+                "xi_core_nm": round(xb, 4),
                 "pmf_kj_mol": round(p_val, 3),
                 "block_err_kj_mol": "" if math.isnan(err) else round(err, 3),
                 "pmf_half1_kj_mol": "" if math.isnan(h1_val) else round(h1_val, 3),
@@ -216,16 +216,16 @@ def main() -> None:
         )
 
     kbt = KB_KJ_MOL_K * args.temp_k
-    p_open = sum(prob_full[b] for b, xb in enumerate(bin_centers) if xb >= 0.45)
-    p_closed = sum(prob_full[b] for b, xb in enumerate(bin_centers) if xb <= 0.05)
+    p_open = sum(prob_full[b] for b, xb in enumerate(bin_centers) if xb >= 0.25)
+    p_closed = sum(prob_full[b] for b, xb in enumerate(bin_centers) if xb <= -0.35)
     dg_open_to_closed = -kbt * math.log(p_closed / p_open) if (p_open > 0.0 and p_closed > 0.0) else math.nan
-    barrier_vals = [pmf_full[b] for b, xb in enumerate(bin_centers) if counts_full[b] > 0 and 0.05 < xb < 0.45]
+    barrier_vals = [pmf_full[b] for b, xb in enumerate(bin_centers) if counts_full[b] > 0 and -0.35 < xb < 0.25]
     max_barrier = max(barrier_vals) if barrier_vals else math.nan
     overlaps = [float(r["overlap_with_next"]) for r in diag_rows[:-1]]
     min_ov = min(overlaps) if overlaps else 0.0
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    with (args.out_dir / "pmf_xi_epi.csv").open("w", newline="") as fh:
+    with (args.out_dir / "pmf_xi_core.csv").open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(pmf_rows[0].keys()))
         w.writeheader()
         w.writerows(pmf_rows)
@@ -235,17 +235,17 @@ def main() -> None:
         w.writerows(diag_rows)
 
     report = [
-        "# Apo Open-to-Closed Umbrella Sampling WHAM Summary",
+        "# Apo Open-to-Closed Umbrella Sampling WHAM Summary (v2)",
         "",
         f"- **Windows analyzed:** {len(full_data)} (post-equilibration discard = {args.discard_ns:.1f} ns, T = {args.temp_k:.1f} K)",
         f"- **Minimum adjacent window overlap:** {min_ov:.3f}",
         f"- **Integrated $\\Delta G(\\mathrm{{open}} \\to \\mathrm{{closed}})$:** {dg_open_to_closed:.2f} kJ/mol "
-        "(open basin xi >= 0.45 nm vs. closed basin xi <= 0.05 nm)",
+        "(open basin xi_core >= 0.25 nm vs. closed basin xi_core <= -0.35 nm)",
         f"- **Maximum barrier height above open minimum:** {max_barrier:.2f} kJ/mol",
         "",
-        "Inspect `window_diagnostics.csv` (`d3_mean_nm`) alongside the PMF to verify whether the "
-        "orthogonal NTS-DBLalpha clearance (`d3`) relaxed smoothly across intermediate windows or "
-        "requires a second umbrella restraint along `d3`.",
+        "Inspect `window_diagnostics.csv` (`d_dbl_mean_nm`) alongside `pmf_xi_core.csv` to verify whether "
+        "the orthogonal NTS-DBLalpha clearance (`d_dbl_core`) relaxed smoothly across intermediate windows "
+        "or requires a second umbrella restraint along `d_dbl_core`.",
     ]
     (args.out_dir / "wham_report.md").write_text("\n".join(report) + "\n")
     print(
