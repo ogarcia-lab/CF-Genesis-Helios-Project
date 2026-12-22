@@ -10,10 +10,11 @@ Six collective variables (HB3VAR03 1-719 CA center-of-mass distances, in nm):
   6. d_dbl_ch3   = COM(320-365) -- COM(702-709)
 
 Subcommands:
-  init    Compute initial 21-image string CSV from existing window .gro files.
+  init    Compute initial 21-image string CSV from equilibrated window .gro files.
   stamp   Stamp a relax MDP template with a window's 6 target distances and force constant.
-  update  Average swarm endpoint coordinates, keep endpoints fixed, reparametrize interior
-          images evenly by 6D arc length, write the next string CSV, and append convergence.csv.
+  update  Compute mean swarm displacement <z(dt) - z(0)>, step old centers by alpha * drift
+          with endpoints fixed, reparametrize LAST by 6D arc length, write the next string
+          CSV, and append convergence.csv.
 """
 
 from __future__ import annotations
@@ -101,7 +102,8 @@ def write_string_csv(path: Path, rows: list[tuple[str, list[float]]]) -> None:
             w.writerow([win_id, *[f"{v:.5f}" for v in vec]])
 
 
-def read_pullx_last_row(xvg_path: Path) -> list[float]:
+def read_pullx_first_and_last(xvg_path: Path) -> tuple[list[float], list[float]]:
+    first: list[float] | None = None
     last: list[float] | None = None
     for line in xvg_path.read_text().splitlines():
         s = line.strip()
@@ -110,10 +112,13 @@ def read_pullx_last_row(xvg_path: Path) -> list[float]:
         vals = [float(tok) for tok in s.split()]
         if len(vals) < 1 + len(CV_NAMES):
             raise SystemExit(f"Expected >= {1 + len(CV_NAMES)} columns in {xvg_path}, got {len(vals)}")
-        last = vals[1 : 1 + len(CV_NAMES)]
-    if last is None:
+        vec = vals[1 : 1 + len(CV_NAMES)]
+        if first is None:
+            first = vec
+        last = vec
+    if first is None or last is None:
         raise SystemExit(f"No data rows found in {xvg_path}")
-    return last
+    return first, last
 
 
 def vec_dist(a: list[float], b: list[float]) -> float:
@@ -151,9 +156,11 @@ def cmd_init(args: argparse.Namespace) -> None:
         if not gro.exists():
             raise SystemExit(f"Missing starting .gro for {win_id}: {gro}")
         rows.append((win_id, measure_gro_cvs(gro)))
-    write_string_csv(args.out_csv, rows)
-    _, total_len = reparametrize_equal_arclength([v for _, v in rows])
-    print(f"Wrote initial {len(rows)}-image string to {args.out_csv} (arc length = {total_len:.4f} nm)")
+    # Reparametrize initial curve evenly by 6D arc length while pinning open/closed endpoints.
+    reparam, total_len = reparametrize_equal_arclength([v for _, v in rows])
+    out_rows = [(win_id, vec) for (win_id, _), vec in zip(rows, reparam)]
+    write_string_csv(args.out_csv, out_rows)
+    print(f"Wrote initial {len(out_rows)}-image string to {args.out_csv} (arc length = {total_len:.4f} nm)")
 
 
 def cmd_stamp(args: argparse.Namespace) -> None:
@@ -175,6 +182,7 @@ def cmd_update(args: argparse.Namespace) -> None:
     old_rows = load_string_csv(args.prev_csv)
     n = len(old_rows)
     drifted: list[list[float]] = []
+    drift_mags: list[float] = []
 
     for idx, (win_id, old_vec) in enumerate(old_rows):
         if idx == 0 or idx == n - 1:
@@ -182,28 +190,30 @@ def cmd_update(args: argparse.Namespace) -> None:
             drifted.append(list(old_vec))
             continue
         win_dir = args.iter_dir / win_id
-        endpoints: list[list[float]] = []
+        disps: list[list[float]] = []
         for m in range(1, args.m_swarms + 1):
             xvg = win_dir / f"swarm_{m:02d}_pullx.xvg"
             if not xvg.exists():
                 raise SystemExit(f"Missing swarm pullx file: {xvg}")
-            endpoints.append(read_pullx_last_row(xvg))
-        mean_end = [sum(ep[d] for ep in endpoints) / float(len(endpoints)) for d in range(len(CV_NAMES))]
-        drifted.append(mean_end)
+            z0, z1 = read_pullx_first_and_last(xvg)
+            disps.append([z1[d] - z0[d] for d in range(len(CV_NAMES))])
+        mean_disp = [sum(dp[d] for dp in disps) / float(len(disps)) for d in range(len(CV_NAMES))]
+        drift_mags.append(vec_dist(mean_disp, [0.0] * len(CV_NAMES)))
+        # Apply damping alpha to the drift step BEFORE arc-length reparametrization.
+        stepped = [old_vec[d] + args.alpha * mean_disp[d] for d in range(len(CV_NAMES))]
+        drifted.append(stepped)
 
+    # Reparametrize LAST so the output string stays strictly equidistant in 6D arc length.
     reparam, total_len = reparametrize_equal_arclength(drifted)
-    # Apply optional under-relaxation damping alpha in (0, 1] for stability.
     new_rows: list[tuple[str, list[float]]] = []
     shifts: list[float] = []
-    for idx, ((win_id, old_vec), target_vec) in enumerate(zip(old_rows, reparam)):
-        if idx == 0 or idx == n - 1:
-            new_vec = list(old_vec)
-        else:
-            new_vec = [old_vec[d] + args.alpha * (target_vec[d] - old_vec[d]) for d in range(len(CV_NAMES))]
+    for idx, ((win_id, old_vec), new_vec) in enumerate(zip(old_rows, reparam)):
+        if 0 < idx < n - 1:
             shifts.append(vec_dist(new_vec, old_vec))
         new_rows.append((win_id, new_vec))
 
     write_string_csv(args.out_csv, new_rows)
+    rms_drift = math.sqrt(sum(d * d for d in drift_mags) / float(len(drift_mags))) if drift_mags else 0.0
     rms_shift = math.sqrt(sum(s * s for s in shifts) / float(len(shifts))) if shifts else 0.0
     max_shift = max(shifts) if shifts else 0.0
 
@@ -212,12 +222,20 @@ def cmd_update(args: argparse.Namespace) -> None:
     with args.conv_csv.open("a", newline="") as f:
         w = csv.writer(f)
         if write_hdr:
-            w.writerow(["iter", "arc_length_nm", "rms_shift_nm", "max_shift_nm", "alpha", "m_swarms"])
-        w.writerow([args.iter_idx, f"{total_len:.5f}", f"{rms_shift:.5f}", f"{max_shift:.5f}", f"{args.alpha:.3f}", args.m_swarms])
+            w.writerow(["iter", "arc_length_nm", "rms_drift_nm", "rms_shift_nm", "max_shift_nm", "alpha", "m_swarms"])
+        w.writerow([
+            args.iter_idx,
+            f"{total_len:.5f}",
+            f"{rms_drift:.5f}",
+            f"{rms_shift:.5f}",
+            f"{max_shift:.5f}",
+            f"{args.alpha:.3f}",
+            args.m_swarms,
+        ])
 
     print(
         f"Updated iter {args.iter_idx:02d}: arc_length={total_len:.4f} nm  "
-        f"rms_shift={rms_shift:.4f} nm  max_shift={max_shift:.4f} nm"
+        f"rms_drift={rms_drift:.4f} nm  rms_shift={rms_shift:.4f} nm  max_shift={max_shift:.4f} nm"
     )
 
 
@@ -227,7 +245,7 @@ def main() -> None:
 
     p_init = sub.add_parser("init", help="Build initial string CSV from window .gro files")
     p_init.add_argument("--windows_dir", type=Path, required=True)
-    p_init.add_argument("--gro_name", default="em.gro")
+    p_init.add_argument("--gro_name", default="equi.gro")
     p_init.add_argument("--n_windows", type=int, default=21)
     p_init.add_argument("--out_csv", type=Path, required=True)
     p_init.set_defaults(func=cmd_init)
@@ -236,16 +254,16 @@ def main() -> None:
     p_stamp.add_argument("--template", type=Path, required=True)
     p_stamp.add_argument("--string_csv", type=Path, required=True)
     p_stamp.add_argument("--win_id", required=True)
-    p_stamp.add_argument("--k_relax", type=float, default=800.0)
+    p_stamp.add_argument("--k_relax", type=float, default=4000.0)
     p_stamp.add_argument("--out_mdp", type=Path, required=True)
     p_stamp.set_defaults(func=cmd_stamp)
 
-    p_upd = sub.add_parser("update", help="Average swarm endpoints and reparametrize string")
+    p_upd = sub.add_parser("update", help="Average swarm displacements and reparametrize string")
     p_upd.add_argument("--prev_csv", type=Path, required=True)
     p_upd.add_argument("--iter_dir", type=Path, required=True)
     p_upd.add_argument("--iter_idx", type=int, required=True)
     p_upd.add_argument("--m_swarms", type=int, default=10)
-    p_upd.add_argument("--alpha", type=float, default=1.0)
+    p_upd.add_argument("--alpha", type=float, default=0.5)
     p_upd.add_argument("--out_csv", type=Path, required=True)
     p_upd.add_argument("--conv_csv", type=Path, required=True)
     p_upd.set_defaults(func=cmd_update)
