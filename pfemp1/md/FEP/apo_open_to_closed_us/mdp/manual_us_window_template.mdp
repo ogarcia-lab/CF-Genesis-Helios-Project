@@ -1,0 +1,128 @@
+title                   = Manual-seeded umbrella window NPT (10 ns at 300 K, 1 bar) along s_epi
+
+integrator              = md
+nsteps                  = 5000000
+dt                      = 0.002
+
+nstxout                 = 0
+nstvout                 = 0
+nstxout-compressed      = 10000
+nstenergy               = 5000
+nstlog                  = 5000
+
+nstcomm                 = 100
+comm-mode               = Linear
+
+continuation            = yes
+constraint_algorithm    = lincs
+constraints             = h-bonds
+lincs_iter              = 1
+lincs_order             = 4
+
+cutoff-scheme           = Verlet
+nstlist                 = 10
+rcoulomb                = 1.0
+rvdw                    = 1.0
+DispCorr                = EnerPres
+
+coulombtype             = PME
+pme_order               = 4
+fourierspacing          = 0.12
+
+tcoupl                  = Nose-Hoover
+tc-grps                 = Protein non-Protein
+tau-t                   = 1.0     1.0
+ref-t                   = 300     300
+
+pcoupl                  = Parrinello-Rahman
+tau-p                   = 2.0
+compressibility         = 4.5e-5
+ref-p                   = 1.0
+
+pbc                     = xyz
+gen_vel                 = no
+
+; Harmonic umbrella restraint on s_epi = (d_ebsN_ch1 + d_eb_ebsN) - (d_turn_ch3 + d_eb_ebsC)
+; Two NTS-DBLalpha distances (coord6, coord7) are monitored unbiased at k = 0.0
+pull                    = yes
+pull-ngroups            = 7
+pull-ncoords            = 7
+pull-nstxout            = 500
+pull-nstfout            = 500
+
+pull-group1-name        = CV_TURN_659_664
+pull-group2-name        = CV_EB_652_657
+pull-group3-name        = CV_EBS_N_665_670
+pull-group4-name        = CV_EBS_C_672_677
+pull-group5-name        = CV_CORE_CH3_702_709
+pull-group6-name        = CV_CORE_CH1_573_580
+pull-group7-name        = CV_DBL_320_365
+
+; coord1: d_turn_ch3 = COM(659-664) -- COM(702-709) [nm], passive component x1
+pull-coord1-type        = umbrella
+pull-coord1-geometry    = distance
+pull-coord1-dim         = Y Y Y
+pull-coord1-groups      = 1 5
+pull-coord1-start       = no
+pull-coord1-init        = 0.0
+pull-coord1-rate        = 0.0
+pull-coord1-k           = 0.0
+
+; coord2: d_ebsN_ch1 = COM(665-670) -- COM(573-580) [nm], passive component x2
+pull-coord2-type        = umbrella
+pull-coord2-geometry    = distance
+pull-coord2-dim         = Y Y Y
+pull-coord2-groups      = 3 6
+pull-coord2-start       = no
+pull-coord2-init        = 0.0
+pull-coord2-rate        = 0.0
+pull-coord2-k           = 0.0
+
+; coord3: d_eb_ebsN = COM(652-657) -- COM(665-670) [nm], passive component x3
+pull-coord3-type        = umbrella
+pull-coord3-geometry    = distance
+pull-coord3-dim         = Y Y Y
+pull-coord3-groups      = 2 3
+pull-coord3-start       = no
+pull-coord3-init        = 0.0
+pull-coord3-rate        = 0.0
+pull-coord3-k           = 0.0
+
+; coord4: d_eb_ebsC = COM(652-657) -- COM(672-677) [nm], passive component x4
+pull-coord4-type        = umbrella
+pull-coord4-geometry    = distance
+pull-coord4-dim         = Y Y Y
+pull-coord4-groups      = 2 4
+pull-coord4-start       = no
+pull-coord4-init        = 0.0
+pull-coord4-rate        = 0.0
+pull-coord4-k           = 0.0
+
+; coord5: s_epi = x2 + x3 - x1 - x4 [nm], restrained at window center
+pull-coord5-type        = umbrella
+pull-coord5-geometry    = transformation
+pull-coord5-expression  = x2 + x3 - x1 - x4
+pull-coord5-start       = no
+pull-coord5-init        = __SEPI_TARGET__
+pull-coord5-rate        = 0.0
+pull-coord5-k           = __K_FORCE__
+
+; coord6: d_dbl_ch1 = COM(320-365) -- COM(573-580) [nm], unbiased orthogonal monitor
+pull-coord6-type        = umbrella
+pull-coord6-geometry    = distance
+pull-coord6-dim         = Y Y Y
+pull-coord6-groups      = 7 6
+pull-coord6-start       = no
+pull-coord6-init        = 0.0
+pull-coord6-rate        = 0.0
+pull-coord6-k           = 0.0
+
+; coord7: d_dbl_ch3 = COM(320-365) -- COM(702-709) [nm], unbiased orthogonal monitor
+pull-coord7-type        = umbrella
+pull-coord7-geometry    = distance
+pull-coord7-dim         = Y Y Y
+pull-coord7-groups      = 7 5
+pull-coord7-start       = no
+pull-coord7-init        = 0.0
+pull-coord7-rate        = 0.0
+pull-coord7-k           = 0.0
