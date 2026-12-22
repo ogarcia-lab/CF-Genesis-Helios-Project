@@ -97,17 +97,19 @@ if [[ ! -f index_multicv.ndx ]]; then
     python3 "${BUILD_NDX_PY}" --gro em.gro --in_ndx index_multicv.ndx --out_ndx index_multicv.ndx
 fi
 
-if [[ ! -f us.mdp ]]; then
-    python3 - "${TMPL_MDP}" us.mdp "${SEPI_TARGET}" "${K_FORCE}" <<'PY'
+python3 - "${TMPL_MDP}" us.mdp "${SEPI_TARGET}" "${K_FORCE}" <<'PY'
 import sys
 from pathlib import Path
 tmpl = Path(sys.argv[1]).read_text()
-out = tmpl.replace("__SEPI_TARGET__", sys.argv[2]).replace("__K_FORCE__", sys.argv[3])
+sepi = sys.argv[3]
+kval = sys.argv[4]
+float(sepi)
+float(kval)
+out = tmpl.replace("__SEPI_TARGET__", sepi).replace("__K_FORCE__", kval)
 if "__" in out:
     raise SystemExit("Unresolved template token remaining in us.mdp")
 Path(sys.argv[2]).write_text(out)
 PY
-fi
 
 date
 echo "Manual US Stage 1 prep complete for ${WIN_ID}."

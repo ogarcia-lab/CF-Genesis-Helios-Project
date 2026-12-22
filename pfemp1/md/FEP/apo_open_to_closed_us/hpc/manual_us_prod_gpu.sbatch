@@ -25,28 +25,30 @@ RUN_DIR="$(python3 -c "import os; print(os.path.abspath('${RUN_DIR}'))")"
 source "${RUN_DIR}/hpc/gmx_env.sh"
 
 MANIFEST="${RUN_DIR}/inputs/manual_windows_21.csv"
+TMPL_MDP="${RUN_DIR}/mdp/manual_us_window_template.mdp"
 APO_ROOT="$(python3 -c "import os; print(os.path.abspath(os.path.join('${RUN_DIR}', '../../apo_hb3var03_1_719')))")"
 EQUI_MDP="${APO_ROOT}/mdp/equi.mdp"
 
-for req in "${MANIFEST}" "${EQUI_MDP}"; do
+for req in "${MANIFEST}" "${TMPL_MDP}" "${EQUI_MDP}"; do
     if [[ ! -f "${req}" ]]; then
         echo "Missing required file: ${req}" >&2
         exit 1
     fi
 done
 
-WIN_ID="$(python3 - "${MANIFEST}" "${SLURM_ARRAY_TASK_ID}" <<'PY'
+read -r WIN_ID SEPI_TARGET K_FORCE < <(python3 - "${MANIFEST}" "${SLURM_ARRAY_TASK_ID}" <<'PY'
 import csv, sys
 rows = list(csv.DictReader(open(sys.argv[1], newline="")))
 idx = int(sys.argv[2]) - 1
 if idx < 0 or idx >= len(rows):
     raise SystemExit(f"Array index {sys.argv[2]} out of range (1..{len(rows)})")
-print(rows[idx]["win_id"])
+r = rows[idx]
+print(r["win_id"], r["s_epi_target_nm"], r["k_kj_mol_nm2"])
 PY
-)"
+)
 
 WIN_DIR="${RUN_DIR}/03-manual_us/windows/${WIN_ID}"
-for req in "${WIN_DIR}/em.gro" "${WIN_DIR}/topol.top" "${WIN_DIR}/posre.itp" "${WIN_DIR}/index_multicv.ndx" "${WIN_DIR}/us.mdp"; do
+for req in "${WIN_DIR}/em.gro" "${WIN_DIR}/topol.top" "${WIN_DIR}/posre.itp" "${WIN_DIR}/index_multicv.ndx"; do
     if [[ ! -f "${req}" ]]; then
         echo "Missing Stage 1 output for ${WIN_ID}: ${req}" >&2
         exit 1
@@ -77,6 +79,19 @@ fi
 
 # Stage B: 10 ns restrained umbrella window production
 if [[ ! -f us.tpr ]]; then
+    python3 - "${TMPL_MDP}" us.mdp "${SEPI_TARGET}" "${K_FORCE}" <<'PY'
+import sys
+from pathlib import Path
+tmpl = Path(sys.argv[1]).read_text()
+sepi = sys.argv[3]
+kval = sys.argv[4]
+float(sepi)
+float(kval)
+out = tmpl.replace("__SEPI_TARGET__", sepi).replace("__K_FORCE__", kval)
+if "__" in out:
+    raise SystemExit("Unresolved template token remaining in us.mdp")
+Path(sys.argv[2]).write_text(out)
+PY
     run_gmx grompp \
         -f us.mdp \
         -c equi.gro \
