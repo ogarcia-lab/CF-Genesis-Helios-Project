@@ -92,9 +92,11 @@ if [[ ! -f em.gro ]]; then
     run_gmx mdrun -v -deffnm em -ntmpi 1 -ntomp "${SLURM_CPUS_PER_TASK:-8}"
 fi
 
-if [[ ! -f index_multicv.ndx ]]; then
-    printf "q\n" | run_gmx make_ndx -f em.gro -o index_multicv.ndx
-    python3 "${BUILD_NDX_PY}" --gro em.gro --in_ndx index_multicv.ndx --out_ndx index_multicv.ndx
+if [[ ! -f index_multicv.ndx ]] || ! grep -q "\[ HB_O_668 \]" index_multicv.ndx; then
+    if [[ ! -f index_multicv.ndx ]]; then
+        printf "q\n" | run_gmx make_ndx -f em.gro -o index_multicv.ndx
+    fi
+    python3 "${BUILD_NDX_PY}" --gro em.gro --in_ndx index_multicv.ndx --out_ndx index_multicv.ndx --with_ebs_hbonds
 fi
 
 python3 - "${TMPL_MDP}" us.mdp "${SEPI_TARGET}" "${K_FORCE}" <<'PY'

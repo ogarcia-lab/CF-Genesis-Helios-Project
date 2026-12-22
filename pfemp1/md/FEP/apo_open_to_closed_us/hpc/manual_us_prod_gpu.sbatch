@@ -26,10 +26,11 @@ source "${RUN_DIR}/hpc/gmx_env.sh"
 
 MANIFEST="${RUN_DIR}/inputs/manual_windows_21.csv"
 TMPL_MDP="${RUN_DIR}/mdp/manual_us_window_template.mdp"
+BUILD_NDX_PY="${RUN_DIR}/scripts/build_multicv_index.py"
 APO_ROOT="$(python3 -c "import os; print(os.path.abspath(os.path.join('${RUN_DIR}', '../../apo_hb3var03_1_719')))")"
 EQUI_MDP="${APO_ROOT}/mdp/equi.mdp"
 
-for req in "${MANIFEST}" "${TMPL_MDP}" "${EQUI_MDP}"; do
+for req in "${MANIFEST}" "${TMPL_MDP}" "${BUILD_NDX_PY}" "${EQUI_MDP}"; do
     if [[ ! -f "${req}" ]]; then
         echo "Missing required file: ${req}" >&2
         exit 1
@@ -79,6 +80,9 @@ fi
 
 # Stage B: 10 ns restrained umbrella window production
 if [[ ! -f us.tpr ]]; then
+    if ! grep -q "\[ HB_O_668 \]" index_multicv.ndx; then
+        python3 "${BUILD_NDX_PY}" --gro em.gro --in_ndx index_multicv.ndx --out_ndx index_multicv.ndx --with_ebs_hbonds
+    fi
     python3 - "${TMPL_MDP}" us.mdp "${SEPI_TARGET}" "${K_FORCE}" <<'PY'
 import sys
 from pathlib import Path

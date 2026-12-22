@@ -55,3 +55,10 @@ python3 scripts/analyze_us_wham.py \
     --out_dir 03-wham \
     --discard_ns 2.0
 ```
+
+## Manual-Seeded Umbrella Sampling and Staged String Method Plan (2026-12-22)
+
+After the unrestrained 3-window smoke test (`w01`, `w11`, `w21`), both endpoints stayed inside their starting basins with intact `EBS` helices, while `w11` satisfied `s_epi` by bending `EBS` at residues `668-671` (`668->672`, `669->673`, `670->674`, and `674->678` opened within `200 ps`). Our current plan runs in two steps:
+
+1. **First (active):** run the manual-seeded 21-window umbrella sampling (`manual_us_prep_cpu.sbatch` and `manual_us_prod_gpu.sbatch`) with gentle `flat-bottom` upper-bound restraints (`init = 0.38 nm`, `k = 1000.0 kJ mol^-1 nm^-2`) on those four `EBS` `O--N` hydrogen bonds (`coord8..11` in `mdp/manual_us_window_template.mdp`), testing `w11` first before launching the remaining windows.
+2. **Follow-up if needed (staged):** run the 6D swarms-of-trajectories string method (`scripts/string_stsm.py`, `mdp/string_relax.mdp`, `mdp/string_swarm.mdp`, and `hpc/string_stsm_gpu.sbatch`) starting from the 21 prepared `em.gro` structures in `03-manual_us/windows/` without helical restraints to resolve the unbiased minimum free energy pathway.

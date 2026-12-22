@@ -44,9 +44,11 @@ gen_vel                 = no
 
 ; Harmonic umbrella restraint on s_epi = (d_ebsN_ch1 + d_eb_ebsN) - (d_turn_ch3 + d_eb_ebsC)
 ; Two NTS-DBLalpha distances (coord6, coord7) are monitored unbiased at k = 0.0
+; Four flat-bottom upper-bound restraints (coord8..11, init = 0.38 nm, k = 1000.0)
+; gently prevent EBS helix kinking at 668-671 without biasing distances <= 0.38 nm
 pull                    = yes
-pull-ngroups            = 7
-pull-ncoords            = 7
+pull-ngroups            = 15
+pull-ncoords            = 11
 pull-nstxout            = 500
 pull-nstfout            = 500
 
@@ -57,6 +59,14 @@ pull-group4-name        = CV_EBS_C_672_677
 pull-group5-name        = CV_CORE_CH3_702_709
 pull-group6-name        = CV_CORE_CH1_573_580
 pull-group7-name        = CV_DBL_320_365
+pull-group8-name        = HB_O_668
+pull-group9-name        = HB_N_672
+pull-group10-name       = HB_O_669
+pull-group11-name       = HB_N_673
+pull-group12-name       = HB_O_670
+pull-group13-name       = HB_N_674
+pull-group14-name       = HB_O_674
+pull-group15-name       = HB_N_678
 
 ; coord1: d_turn_ch3 = COM(659-664) -- COM(702-709) [nm], passive component x1
 pull-coord1-type        = umbrella
@@ -126,3 +136,43 @@ pull-coord7-start       = no
 pull-coord7-init        = 0.0
 pull-coord7-rate        = 0.0
 pull-coord7-k           = 0.0
+
+; coord8: EBS i->i+4 H-bond 668(O)--672(N), flat-bottom upper bound at 0.38 nm
+pull-coord8-type        = flat-bottom
+pull-coord8-geometry    = distance
+pull-coord8-dim         = Y Y Y
+pull-coord8-groups      = 8 9
+pull-coord8-start       = no
+pull-coord8-init        = 0.38
+pull-coord8-rate        = 0.0
+pull-coord8-k           = 1000.0
+
+; coord9: EBS i->i+4 H-bond 669(O)--673(N), flat-bottom upper bound at 0.38 nm
+pull-coord9-type        = flat-bottom
+pull-coord9-geometry    = distance
+pull-coord9-dim         = Y Y Y
+pull-coord9-groups      = 10 11
+pull-coord9-start       = no
+pull-coord9-init        = 0.38
+pull-coord9-rate        = 0.0
+pull-coord9-k           = 1000.0
+
+; coord10: EBS i->i+4 H-bond 670(O)--674(N), flat-bottom upper bound at 0.38 nm
+pull-coord10-type       = flat-bottom
+pull-coord10-geometry   = distance
+pull-coord10-dim        = Y Y Y
+pull-coord10-groups     = 12 13
+pull-coord10-start      = no
+pull-coord10-init       = 0.38
+pull-coord10-rate       = 0.0
+pull-coord10-k          = 1000.0
+
+; coord11: EBS i->i+4 H-bond 674(O)--678(N), flat-bottom upper bound at 0.38 nm
+pull-coord11-type       = flat-bottom
+pull-coord11-geometry   = distance
+pull-coord11-dim        = Y Y Y
+pull-coord11-groups     = 14 15
+pull-coord11-start      = no
+pull-coord11-init       = 0.38
+pull-coord11-rate       = 0.0
+pull-coord11-k          = 1000.0

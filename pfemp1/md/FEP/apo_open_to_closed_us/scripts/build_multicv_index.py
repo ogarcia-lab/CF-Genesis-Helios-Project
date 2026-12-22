@@ -30,6 +30,41 @@ CV_GROUPS: tuple[tuple[str, tuple[int, int]], ...] = (
     ("CV_DBL_320_365", (320, 365)),
 )
 
+# Single-atom backbone H-bond endpoints for optional flat-bottom EBS helix restraints
+# (668->672, 669->673, 670->674, 674->678: the four i->i+4 O--N pairs that opened in w11).
+EBS_HBOND_ATOMS: tuple[tuple[str, int, str], ...] = (
+    ("HB_O_668", 668, "O"),
+    ("HB_N_672", 672, "N"),
+    ("HB_O_669", 669, "O"),
+    ("HB_N_673", 673, "N"),
+    ("HB_O_670", 670, "O"),
+    ("HB_N_674", 674, "N"),
+    ("HB_O_674", 674, "O"),
+    ("HB_N_678", 678, "N"),
+)
+
+
+def parse_gro_atom_indices(gro_path: Path, atom_names: set[str]) -> dict[tuple[int, str], int]:
+    """Return {(resid, atomname): 1_based_atom_index} for protein residues 1..719 in a .gro file."""
+    lines = gro_path.read_text().splitlines()
+    if len(lines) < 3:
+        raise SystemExit(f"Malformed .gro file: {gro_path}")
+    n_atoms = int(lines[1].strip())
+    amap: dict[tuple[int, str], int] = {}
+    for line in lines[2 : 2 + n_atoms]:
+        resnr = int(line[0:5])
+        resname = line[5:10].strip()
+        atomname = line[10:15].strip()
+        atomnr = int(line[15:20])
+        if resname in ("SOL", "HOH", "NA", "CL", "NA+", "CL-", "K"):
+            continue
+        if 1 <= resnr <= 719 and atomname in atom_names:
+            key = (resnr, atomname)
+            if key in amap:
+                raise SystemExit(f"Duplicate protein atom {key} in {gro_path}")
+            amap[key] = atomnr
+    return amap
+
 
 def parse_gro_ca_indices(gro_path: Path) -> dict[int, int]:
     """Return {resid: 1_based_atom_index} for CA atoms of protein residues 1..719 in a .gro file."""
@@ -100,11 +135,27 @@ def build_cv_groups(gro_path: Path) -> list[tuple[str, list[int]]]:
     return out
 
 
+def build_ebs_hbond_groups(gro_path: Path) -> list[tuple[str, list[int]]]:
+    amap = parse_gro_atom_indices(gro_path, {"O", "N"})
+    out: list[tuple[str, list[int]]] = []
+    for gname, resid, atomname in EBS_HBOND_ATOMS:
+        key = (resid, atomname)
+        if key not in amap:
+            raise SystemExit(f"Missing atom {key} for group {gname} in {gro_path}")
+        out.append((gname, [amap[key]]))
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--gro", type=Path, required=True, help="Equilibrated .gro file (HB3VAR03 1-719)")
     ap.add_argument("--in_ndx", type=Path, default=None, help="Existing make_ndx index file to extend")
     ap.add_argument("--out_ndx", type=Path, required=True, help="Output index file path")
+    ap.add_argument(
+        "--with_ebs_hbonds",
+        action="store_true",
+        help="Also append single-atom HB_O_*/HB_N_* groups for EBS flat-bottom helix restraints",
+    )
     args = ap.parse_args()
 
     if not args.gro.exists():
@@ -112,15 +163,21 @@ def main() -> None:
 
     sections: list[tuple[str, list[int]]] = []
     if args.in_ndx is not None and args.in_ndx.exists():
-        sections = [(name, idxs) for name, idxs in parse_ndx_sections(args.in_ndx) if not name.startswith("CV_")]
+        sections = [
+            (name, idxs)
+            for name, idxs in parse_ndx_sections(args.in_ndx)
+            if not name.startswith("CV_") and not (args.with_ebs_hbonds and name.startswith("HB_"))
+        ]
 
     new_groups = build_cv_groups(args.gro)
+    if args.with_ebs_hbonds:
+        new_groups.extend(build_ebs_hbond_groups(args.gro))
     sections.extend(new_groups)
     args.out_ndx.parent.mkdir(parents=True, exist_ok=True)
     write_ndx(args.out_ndx, sections)
 
     summary = ", ".join(f"{name}={len(idxs)}" for name, idxs in new_groups)
-    print(f"Wrote {args.out_ndx} with multi-CV groups ({summary})")
+    print(f"Wrote {args.out_ndx} with groups ({summary})")
 
 
 if __name__ == "__main__":
