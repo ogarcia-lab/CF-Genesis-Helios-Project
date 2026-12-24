@@ -30,6 +30,10 @@ resolve_pmx_python() {
         echo "${PMX_PYTHON}"
         return 0
     fi
+    if [[ -x "${HOME}/.conda/envs/pmx_env/bin/python" ]]; then
+        echo "${HOME}/.conda/envs/pmx_env/bin/python"
+        return 0
+    fi
     if command -v conda >/dev/null 2>&1; then
         local cbase
         cbase="$(conda info --base)"

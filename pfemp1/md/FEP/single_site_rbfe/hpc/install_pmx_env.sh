@@ -22,8 +22,23 @@ else
 fi
 
 CONDA_BASE="$(conda info --base)"
-PMX_PY="${CONDA_BASE}/envs/pmx_env/bin/python"
-PMX_PIP="${CONDA_BASE}/envs/pmx_env/bin/pip"
+PMX_ENV_DIR=""
+if [[ -d "${HOME}/.conda/envs/pmx_env" ]]; then
+    PMX_ENV_DIR="${HOME}/.conda/envs/pmx_env"
+else
+    ENV_LINE="$(conda env list | awk '$1=="pmx_env" {print $NF; exit}')"
+    if [[ -n "${ENV_LINE}" ]] && [[ -d "${ENV_LINE}" ]]; then
+        PMX_ENV_DIR="${ENV_LINE}"
+    elif [[ -d "${CONDA_BASE}/envs/pmx_env" ]]; then
+        PMX_ENV_DIR="${CONDA_BASE}/envs/pmx_env"
+    fi
+fi
+if [[ -z "${PMX_ENV_DIR}" ]]; then
+    echo "ERROR: Could not locate created pmx_env directory." >&2
+    exit 1
+fi
+PMX_PY="${PMX_ENV_DIR}/bin/python"
+PMX_PIP="${PMX_ENV_DIR}/bin/pip"
 
 echo "Installing deGrootLab/pmx (develop branch) into pmx_env..."
 "${PMX_PIP}" install --upgrade "git+https://github.com/deGrootLab/pmx.git@develop"
