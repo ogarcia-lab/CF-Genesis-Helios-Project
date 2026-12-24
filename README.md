@@ -12,7 +12,7 @@ The chronological record of the project lives in `manuscript/main.pdf` (source i
 
 ## Current Project State
 
-Work in this repository currently spans three connected stages under `pfemp1/`.
+Work in this repository currently spans six connected stages under `pfemp1/`.
 
 ### 1. PepSeq v2 Array Readout and the 38 Synthesis Callouts (`pfemp1/analysis_v2/`)
 
@@ -28,6 +28,18 @@ Across those 15 samples per complex, all 38 top-ranked models dock into the Fab 
 
 The broader computational screen in `pfemp1/af3_breadth/` pairs the 21,759 passing Latent-X minibinders against the 42-variant CIDR breadth panel (`pfemp1/data/variants/CIDR_panels.xlsx`, 913,878 two-chain pairs; parked at ~222,000 folds on durable lab storage). That directory also contains the per-variant hotspot-contact screen (`hotspot_contact_screen.py`) and the sequence-and-structure redundancy clustering pipeline (`US-align` and `MMseqs2` across DBSCAN, agglomerative, GROMOS, and k-medoids clustering; note that future full-domain CIDR folding jobs should inject cached antigen MSAs rather than running single-sequence on Chain A).
 
+### 4. Explicit-Solvent MD of Lead Complexes and Apo Headgroup (`pfemp1/md/pilot5_20ns/`, `pfemp1/md/apo_hb3var03_1_719/`)
+
+To test whether predicted interface contacts persist in explicit water at 300 K with 150 mM NaCl, `pfemp1/md/pilot5_20ns/` runs 20 ns `AMBER99SB-ILDN`/`TIP3P` trajectories on four converged callouts (`DP4_15715`, `DP4_14464`, `DP4_15527`, `DP4_14487`) plus `DP4_15715` on the intact 719-residue `HB3VAR03` headgroup. In `pfemp1/md/apo_hb3var03_1_719/`, unrestrained 50 ns trajectories started from the open (`8VDL`-like) and closed (`8C3Y`-like) apo `HB3VAR03 1-719` conformations confirm that both basins remain locally stable on tens-of-nanoseconds timescales without spontaneous crossing.
+
+### 5. Apo Open-to-Closed Umbrella Sampling and 6D String Method (`pfemp1/md/FEP/apo_open_to_closed_us/`)
+
+Using 21 manually seeded windows with gentle flat-bottom restraints on four `EBS` alpha-helical hydrogen bonds (`668-678`), log-space WHAM resolves a two-basin 1D profile at 300 K with an open minimum at `s_epi = -0.763 nm`, a barrier of `26.23 kJ/mol` at `+0.188 nm`, and a closed minimum at `+0.863 nm` (`+12.44 kJ/mol`; integrated open-to-closed free energy `+13.46 +/- 3.16 kJ/mol`). All 16 iterations of the 6D swarms-of-trajectories string method completed cleanly (`stsm_iter1_16_convergence.csv`, `stsm_string_iter_16.csv`), lowering path drift from `0.123` to `0.065 nm` (`rms_shift = 0.026 nm`) and removing the `NTS-DBLalpha` jump seen in window `w12` of the 1D scan; follow-up 21-window 6D umbrella sampling along `iter 16` (`hpc/string_us_gpu.sbatch`) is staged for Gemini.
+
+### 6. Single-Site Alchemical RBFE Optimization on `DP4_14464` (`pfemp1/md/FEP/single_site_rbfe/`)
+
+To evaluate whether single point mutations can tighten affinity on our broadest callout (`DP4_14464`) while staying charge-neutral across variants, `pfemp1/md/FEP/single_site_rbfe/` stages `pmx-2.1` `AMBER99SB*-ILDN` hybrid topologies on the trimmed `HB3VAR03 502-719` core across 16 equilibrium lambda windows (`5 ns` per leg, analyzed with `gmx bar` and trapezoidal TI). The first set tests `S94A` (negative control), `T87N`, and `L50Y`; all six prep builds passed topology audits and GPU production (`42031956`) is running on Gemini.
+
 ## Repository Layout
 
 | Path | Contents |
@@ -38,6 +50,10 @@ The broader computational screen in `pfemp1/af3_breadth/` pairs the 21,759 passi
 | `pfemp1/af3_callouts38/` | Earlier October single-sequence complex run across `panel6` (superseded on CIDRalpha1.4 by `af3_callouts38_8vdl/`). |
 | `pfemp1/af3_antigen_check/` | Controlled single-sequence vs. MSA-enabled lone-antigen diagnostic across `panel6`. |
 | `pfemp1/af3_breadth/` | Cross-variant AlphaFold3 breadth screen (`21,759 x 42`), redundancy clustering, and hotspot-contact mapping. |
+| `pfemp1/md/pilot5_20ns/` | 20 ns explicit-solvent GROMACS MD pilot on four PepSeq leads plus native `HB3VAR03 1-719` + `DP4_15715`, with chemical interaction tables (`06_metrics/`). |
+| `pfemp1/md/apo_hb3var03_1_719/` | 50 ns explicit-solvent MD of apo `HB3VAR03 1-719` started from open and closed states (`06_metrics/apo_summary.csv`). |
+| `pfemp1/md/FEP/apo_open_to_closed_us/` | 21-window flat-bottom umbrella sampling/WHAM and 6D swarms-of-trajectories string method for apo headgroup opening (`06_metrics/`). |
+| `pfemp1/md/FEP/single_site_rbfe/` | `pmx` + GROMACS 2026.3 single-site RBFE pipeline optimizing broad binder `DP4_14464` (`S94A`, `T87N`, `L50Y`). |
 | `pfemp1/data/` | Crystal reference `8VDL.pdb`, CIDR variant panels (`variants/`), and Latent-X input metadata (`lx/`). |
 | `bindcraft_8vdl_example/` | Worked BindCraft example on `8VDL` with design PDBs, Rosetta/AF2 metrics CSV, and VMD scripts (`minibinders.gif`). |
 | `GIT_CHEATSHEET.md`, `docs/` | Git guide for lab members plus clustering and knowledge-graph notes. |

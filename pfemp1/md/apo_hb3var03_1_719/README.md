@@ -44,3 +44,14 @@ python3 scripts/analyze_apo_dynamics.py \
     --traj apo_open=hb3var03_1_719__apo_open/02-MD/prod_protein_251f.pdb \
     --out_dir 06_metrics
 ```
+
+## Completed 50 ns Results (2026-12-17)
+
+Both unrestrained `50 ns` trajectories completed cleanly (`251` frames each; source: `06_metrics/apo_summary.csv`). Neither state crossed to the opposite conformation on this timescale.
+
+| Trajectory | `CA(F655)-CA(E666)` (A) | `EB/EBS` RMSD vs. Open (A) | `EB/EBS` RMSD vs. Closed (A) | `D652` / `F655` Clearance (A) | `NTS-DBLalpha` Shift vs. Start (A) | Linker `468-501` RMSD (A) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `apo_closed` | `14.87 +/- 0.39` (`t0 = 15.67`) | `3.95 +/- 0.11` | `0.77 +/- 0.12` | `7.04 +/- 0.46` / `6.27 +/- 0.37` | `2.77 +/- 1.18` | `2.23 +/- 0.37` |
+| `apo_open` | `8.80 +/- 0.49` (`t0 = 8.96`) | `1.06 +/- 0.22` | `4.25 +/- 0.20` | `15.01 +/- 1.14` / `10.07 +/- 0.75` | `5.26 +/- 2.04` | `4.42 +/- 0.60` |
+
+In the open state, `NTS-DBLalpha` drifted roughly `5.3 A` (mean) toward `CIDRalpha1.4` without closing the `EB/EBS` helices, motivating the enhanced-sampling open-to-closed transition study in `pfemp1/md/FEP/apo_open_to_closed_us/`.
