@@ -1,0 +1,22 @@
+title                   = Initial steepest-descent energy minimization (no FEP)
+define                  = -DFLEXIBLE
+
+integrator              = steep
+nsteps                  = 5000
+emtol                   = 1000.0
+emstep                  = 0.01
+
+cutoff-scheme           = Verlet
+nstlist                 = 10
+rcoulomb                = 1.0
+rvdw                    = 1.0
+DispCorr                = EnerPres
+
+coulombtype             = PME
+pme_order               = 4
+fourierspacing          = 0.12
+
+tcoupl                  = no
+pcoupl                  = no
+pbc                     = xyz
+free-energy             = no

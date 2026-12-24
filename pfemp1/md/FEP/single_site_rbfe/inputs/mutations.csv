@@ -1,0 +1,7 @@
+task_id,mut_id,leg,chain,resid,wt_aa,mut_aa,role,hypothesis
+1,S94A,free,B,94,S,A,negative_control,Delete 100%-occupied S94.OG H-bond to F656.N and Q657.OE1 (known-answer ddG > 0)
+2,S94A,complex,B,94,S,A,negative_control,Delete 100%-occupied S94.OG H-bond to F656.N and Q657.OE1 (known-answer ddG > 0)
+3,T87N,free,B,87,T,N,affinity_breadth,Extend neutral amide across 5.2 A gap toward conserved D652/E652/Y652
+4,T87N,complex,B,87,T,N,affinity_breadth,Extend neutral amide across 5.2 A gap toward conserved D652/E652/Y652
+5,L50Y,free,B,50,L,Y,affinity_polar,Add aromatic packing on F655/F656/I659 plus neutral phenolic OH toward E666
+6,L50Y,complex,B,50,L,Y,affinity_polar,Add aromatic packing on F655/F656/I659 plus neutral phenolic OH toward E666

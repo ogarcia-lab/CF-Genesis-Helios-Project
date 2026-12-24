@@ -1,0 +1,31 @@
+title                   = Per-lambda steepest-descent energy minimization
+define                  = -DFLEXIBLE
+
+integrator              = steep
+nsteps                  = 5000
+emtol                   = 1000.0
+emstep                  = 0.01
+
+cutoff-scheme           = Verlet
+nstlist                 = 10
+rcoulomb                = 1.0
+rvdw                    = 1.0
+DispCorr                = EnerPres
+
+coulombtype             = PME
+pme_order               = 4
+fourierspacing          = 0.12
+
+tcoupl                  = no
+pcoupl                  = no
+pbc                     = xyz
+
+free-energy             = yes
+init-lambda-state       = __LAMBDA_IDX__
+fep-lambdas             = 0.00 0.05 0.10 0.16 0.23 0.30 0.38 0.46 0.54 0.62 0.70 0.77 0.84 0.90 0.95 1.00
+sc-function             = beutler
+sc-alpha                = 0.5
+sc-power                = 1
+sc-sigma                = 0.3
+sc-coul                 = yes
+nstdhdl                 = 0
