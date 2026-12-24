@@ -64,6 +64,7 @@ tmp/
 # canonical inputs + worked example travel with the repo for reproducibility (small)
 !pfemp1/data/*.pdb
 !bindcraft_8vdl_example/**/*.pdb
+!pfemp1/md/FEP/single_site_rbfe/inputs/*.pdb
 !bindcraft_8vdl_example/*.csv
 !bindcraft_8vdl_example/*.tcl
 !bindcraft_8vdl_example/*.gif
