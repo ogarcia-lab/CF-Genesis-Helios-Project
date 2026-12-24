@@ -104,6 +104,20 @@ date
 # Copy pmx mutated force field locally into PREP_DIR so both GROMACS and pmx resolve it cleanly
 rm -rf "${PREP_DIR}/${FF_NAME}.ff"
 cp -r "${PMX_FF_DIR}" "${PREP_DIR}/${FF_NAME}.ff"
+
+# Stage residuetypes.dat alongside the force field so pdb2gmx classifies hybrid residues (S2A/T2N/L2Y) as Protein
+HYB_RES="${WT_AA}2${MUT_AA}"
+PMX_RESIDUETYPES="$(dirname "${PMX_FF_DIR}")/residuetypes.dat"
+if [[ -f "${PMX_RESIDUETYPES}" ]]; then
+    cp "${PMX_RESIDUETYPES}" "${PREP_DIR}/residuetypes.dat"
+else
+    singularity exec -B /home,/scratch,/tgen_labs,/tmp "${GMX_SIF}" \
+        cat /opt/gromacs/2026.3/share/gromacs/top/residuetypes.dat > "${PREP_DIR}/residuetypes.dat"
+fi
+if ! grep -q "^${HYB_RES}[[:space:]]" "${PREP_DIR}/residuetypes.dat"; then
+    printf "%s Protein\n" "${HYB_RES}" >> "${PREP_DIR}/residuetypes.dat"
+fi
+
 export GMXLIB="${PREP_DIR}"
 export SINGULARITYENV_GMXLIB="${PREP_DIR}:/opt/gromacs/2026.3/share/gromacs/top"
 

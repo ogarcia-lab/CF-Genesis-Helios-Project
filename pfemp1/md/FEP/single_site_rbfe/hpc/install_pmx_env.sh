@@ -41,7 +41,8 @@ PMX_PY="${PMX_ENV_DIR}/bin/python"
 PMX_PIP="${PMX_ENV_DIR}/bin/pip"
 
 echo "Installing deGrootLab/pmx (develop branch) into pmx_env..."
-"${PMX_PIP}" install --upgrade "git+https://github.com/deGrootLab/pmx.git@develop"
+"${PMX_PIP}" install "setuptools<70" wheel
+"${PMX_PIP}" install --no-build-isolation --upgrade "git+https://github.com/deGrootLab/pmx.git@develop"
 
 echo "Verifying pmx force field lookup..."
 "${PMX_PY}" "${LOCATE_PY}" locate_ff
