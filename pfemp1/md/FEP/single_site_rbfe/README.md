@@ -55,3 +55,17 @@ To analyze pulled results locally (pure Python 3 stdlib):
 ```bash
 python3 pfemp1/md/FEP/single_site_rbfe/scripts/analyze_rbfe.py --root _inbox/single_site_rbfe/runs
 ```
+
+## Round 2 (`mutations_r2.csv`, 18 Windows, `runs_r2/`)
+
+Informed by Round 1 (`S94A +3.19/+3.39`, `T87N -0.44/-0.82` with endpoint overlap gap, `L50Y +1.09/+0.89` with backbone pushback) and the three-way target/binder/RBFE consensus debate:
+
+| `mut_id` | Role | Hypothesis |
+|---|---|---|
+| `N97L` | Desolvation + breadth | Exact branched isostere stripping the `#1` buried unsatisfied polar (`-17.8 A^2` SASA, `6%` inter-HB); decouples `B:97` from variable `Q657` next to `100%` aromatic `F656`. |
+| `L50M` | Hydrophobic core | Non-planar flexible `Met` closing `F655` (`39% -> 80%`) and `I659` (`59% -> 95%`, `100% I/M` `panel6`) without `L50Y` ring pushback. |
+| `L90Q` | Polar EB N-cap | Pre-organized amide H-bond (`Q90.NE2` oriented toward `A:N648.O` by `scripts/orient_amide_pmx.py`) to the free `100%`-invariant `N648.O` acceptor plus `D652`/`S653`. |
+
+- **18-window lambda schedule (`mdp/fep_*_18w_template.mdp`):** Inserts `0.02` and `0.98` endpoints (`0.00, 0.02, 0.05, ..., 0.95, 0.98, 1.00`) to tighten endpoint BAR overlap; exports `wt_lam00_21f.pdb` and `mut_lam17_21f.pdb`.
+- **Pre-stage orientation check (`scripts/orient_amide_pmx.py`):** Called automatically during `L90Q/complex` prep after `pmx mutate` (before `pdb2gmx`) to rotate the Gln amide `180 deg` around `CG -> CD` if `OE1` sits closer to `A:N648.O` than `NE2`.
+- **SLURM scripts:** `hpc/rbfe_r2_prep_cpu.sbatch` and `hpc/rbfe_r2_windows_gpu.sbatch` (`-t 24:00:00`, `--array=1-6%3` so `holo_us %4` + `rbfe_r2 %3` stays at `<= 7` concurrent A100s). `scripts/analyze_rbfe.py` auto-detects `18` windows when `lam17/dhdl.xvg` exists.

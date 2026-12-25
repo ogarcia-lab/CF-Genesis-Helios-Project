@@ -1,0 +1,57 @@
+title                   = Per-lambda restrained NPT equilibration (100 ps at 300 K, 1 bar; 18 windows)
+define                  = -DPOSRES
+refcoord_scaling        = com
+
+integrator              = sd
+dt                      = 0.001
+nsteps                  = 100000
+
+nstxout                 = 0
+nstvout                 = 0
+nstxout-compressed      = 5000
+nstenergy               = 5000
+nstlog                  = 5000
+
+nstcomm                 = 100
+comm-mode               = Linear
+
+continuation            = no
+constraint_algorithm    = lincs
+constraints             = all-bonds
+lincs_iter              = 2
+lincs_order             = 6
+
+cutoff-scheme           = Verlet
+nstlist                 = 10
+rcoulomb                = 1.0
+rvdw                    = 1.0
+DispCorr                = EnerPres
+
+coulombtype             = PME
+pme_order               = 4
+fourierspacing          = 0.12
+
+tcoupl                  = no
+tc-grps                 = System
+tau-t                   = 2.0
+ref-t                   = 300
+
+pcoupl                  = C-rescale
+tau-p                   = 2.0
+compressibility         = 4.5e-5
+ref-p                   = 1.0
+
+pbc                     = xyz
+gen-vel                 = yes
+gen-temp                = 300
+gen-seed                = -1
+
+free-energy             = yes
+init-lambda-state       = __LAMBDA_IDX__
+fep-lambdas             = 0.00 0.02 0.05 0.10 0.16 0.23 0.30 0.38 0.46 0.54 0.62 0.70 0.77 0.84 0.90 0.95 0.98 1.00
+sc-function             = beutler
+sc-alpha                = 0.5
+sc-power                = 1
+sc-sigma                = 0.3
+sc-coul                 = yes
+nstdhdl                 = 0

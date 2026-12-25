@@ -25,6 +25,16 @@ DEFAULT_LAMBDAS = [
     0.00, 0.05, 0.10, 0.16, 0.23, 0.30, 0.38, 0.46,
     0.54, 0.62, 0.70, 0.77, 0.84, 0.90, 0.95, 1.00,
 ]
+LAMBDAS_18W = [
+    0.00, 0.02, 0.05, 0.10, 0.16, 0.23, 0.30, 0.38, 0.46,
+    0.54, 0.62, 0.70, 0.77, 0.84, 0.90, 0.95, 0.98, 1.00,
+]
+
+
+def detect_lambdas(leg_dir):
+    if os.path.isfile(os.path.join(leg_dir, "lam17", "dhdl.xvg")):
+        return LAMBDAS_18W
+    return DEFAULT_LAMBDAS
 
 
 def parse_bar_summary(path):
@@ -218,8 +228,10 @@ def main():
 
     for mid in mut_ids:
         role, hyp = meta.get(mid, ("", ""))
-        free = analyze_leg(os.path.join(args.root, mid, "free"), DEFAULT_LAMBDAS, args.discard_ps)
-        comp = analyze_leg(os.path.join(args.root, mid, "complex"), DEFAULT_LAMBDAS, args.discard_ps)
+        free_dir = os.path.join(args.root, mid, "free")
+        comp_dir = os.path.join(args.root, mid, "complex")
+        free = analyze_leg(free_dir, detect_lambdas(free_dir), args.discard_ps)
+        comp = analyze_leg(comp_dir, detect_lambdas(comp_dir), args.discard_ps)
 
         bar_ddg_kj = bar_ddg_err_kj = None
         if free["bar_dg_kj"] is not None and comp["bar_dg_kj"] is not None:
@@ -289,7 +301,8 @@ def main():
     ])
     for mid in mut_ids:
         for leg_name in ("free", "complex"):
-            leg = analyze_leg(os.path.join(args.root, mid, leg_name), DEFAULT_LAMBDAS, args.discard_ps)
+            ldir = os.path.join(args.root, mid, leg_name)
+            leg = analyze_leg(ldir, detect_lambdas(ldir), args.discard_ps)
             md_lines.append(
                 f"| `{mid}` | `{leg_name}` | {fmt(leg['bar_minus_ti_kj'])} "
                 f"| {fmt(leg['ti_h1_kj'])} | {fmt(leg['ti_h2_kj'])} | {leg['missing'] or 'none'} |"

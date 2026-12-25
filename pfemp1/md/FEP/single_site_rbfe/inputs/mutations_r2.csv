@@ -1,0 +1,7 @@
+task_id,mut_id,leg,chain,resid,wt_aa,mut_aa,role,hypothesis
+1,N97L,free,B,97,N,L,desolvation_breadth,Isosteric buried polar desolvation rescue (-17.8 A^2 SASA, 6% inter-HB); decouples B:97 from variable Q657
+2,N97L,complex,B,97,N,L,desolvation_breadth,Isosteric buried polar desolvation rescue (-17.8 A^2 SASA, 6% inter-HB); decouples B:97 from variable Q657
+3,L50M,free,B,50,L,M,hydrophobic_core,Non-planar flexible Met closes F655 (39->80%) and I659 (59->95%, 100% I/M panel6) gaps without L50Y pushback
+4,L50M,complex,B,50,L,M,hydrophobic_core,Non-planar flexible Met closes F655 (39->80%) and I659 (59->95%, 100% I/M panel6) gaps without L50Y pushback
+5,L90Q,free,B,90,L,Q,polar_ncap,Pre-organized amide H-bond (Q90.NE2) to free 6/6-conserved EB N-cap backbone N648.O plus D652/S653
+6,L90Q,complex,B,90,L,Q,polar_ncap,Pre-organized amide H-bond (Q90.NE2) to free 6/6-conserved EB N-cap backbone N648.O plus D652/S653
