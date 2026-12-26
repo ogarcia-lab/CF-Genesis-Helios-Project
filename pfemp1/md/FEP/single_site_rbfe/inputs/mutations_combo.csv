@@ -1,0 +1,3 @@
+task_id,mut_id,leg,chain,resid,wt_aa,mut_aa,role,hypothesis
+1,L50M_T87N,free,B,87,T,N,combo_seq_L50M,Sequential leg L50M -> L50M+T87N (18w) testing additivity and cooperativity on top of L50M (-2.16 kJ/mol)
+2,L50M_T87N,complex,B,87,T,N,combo_seq_L50M,Sequential leg L50M -> L50M+T87N (18w) testing additivity and cooperativity on top of L50M (-2.16 kJ/mol)

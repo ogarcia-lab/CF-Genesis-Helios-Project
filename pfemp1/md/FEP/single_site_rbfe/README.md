@@ -69,3 +69,12 @@ Informed by Round 1 (`S94A +3.19/+3.39`, `T87N -0.44/-0.82` with endpoint overla
 - **18-window lambda schedule (`mdp/fep_*_18w_template.mdp`):** Inserts `0.02` and `0.98` endpoints (`0.00, 0.02, 0.05, ..., 0.95, 0.98, 1.00`) to tighten endpoint BAR overlap; exports `wt_lam00_21f.pdb` and `mut_lam17_21f.pdb`.
 - **Pre-stage orientation check (`scripts/orient_amide_pmx.py`):** Called automatically during `L90Q/complex` prep after `pmx mutate` (before `pdb2gmx`) to rotate the Gln amide `180 deg` around `CG -> CD` if `OE1` sits closer to `A:N648.O` than `NE2`.
 - **SLURM scripts:** `hpc/rbfe_r2_prep_cpu.sbatch` and `hpc/rbfe_r2_windows_gpu.sbatch` (`-t 24:00:00`, `--array=1-6%3` so `holo_us %4` + `rbfe_r2 %3` stays at `<= 7` concurrent A100s). `scripts/analyze_rbfe.py` auto-detects `18` windows when `lam17/dhdl.xvg` exists.
+
+## Sequential Double-Mutant Leg (`mutations_combo.csv`, `runs_combo/`)
+
+To measure the exact relative binding free energy $\Delta\Delta G_{\mathrm{bind}}(\mathrm{WT} \to \mathrm{L50M+T87N})$ and check additivity/epistasis without mutating two sites simultaneously:
+
+$$\Delta\Delta G_{\mathrm{bind}}(\mathrm{WT} \to \mathrm{L50M+T87N}) = \Delta\Delta G_{\mathrm{bind}}(\mathrm{WT} \to \mathrm{L50M}) + \Delta\Delta G_{\mathrm{bind}}(\mathrm{L50M} \to \mathrm{L50M+T87N})$$
+
+- **Starting PDBs (`scripts/extract_l50m_start_pdb.py`):** Frame `20` (`t = 5.00 ns`) of `runs_r2/L50M/complex/mut_lam17_21f.pdb` converted to standard `MET` at `B:50` (`CD1 -> SD`, `DCE -> CE`, dummy `CD2` dropped, all hydrogens stripped so `pdb2gmx -ignh` rebuilds them cleanly): `inputs/dp4_14464_L50M_core_start.pdb` and `inputs/dp4_14464_L50M_free_start.pdb`.
+- **SLURM scripts:** `hpc/rbfe_combo_prep_cpu.sbatch` (`--array=1-2%2`, includes automatic `L90Q` amide-orientation hook for future `L50M_L90Q` additions) and `hpc/rbfe_combo_windows_gpu.sbatch` (`18` windows, `-t 24:00:00`, `--array=1-2%2`). Additional legs (`L50M_L90Q`, `L50M_N97L`) can be appended directly to `inputs/mutations_combo.csv`.
