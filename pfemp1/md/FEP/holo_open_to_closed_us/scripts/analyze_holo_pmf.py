@@ -255,13 +255,13 @@ def solve_mbar_1d(
             s_exp += exp(ln_plus_f[j] - ut[j] - m)
         log_w[t] = -(m + log(s_exp))
 
-    arc_max = arc[-1]
-    bw = arc_max / n_bins
-    bin_centers = [(b + 0.5) * bw for b in range(n_bins)]
+    arc_lo, arc_hi = arc[0], arc[-1]
+    bw = (arc_hi - arc_lo) / n_bins
+    bin_centers = [arc_lo + (b + 0.5) * bw for b in range(n_bins)]
     bin_logw: list[list[float]] = [[] for _ in range(n_bins)]
     bin_counts = [0] * n_bins
     for s_val, lw in zip(all_s, log_w):
-        b = int(s_val / bw)
+        b = int((s_val - arc_lo) / bw)
         if b < 0:
             b = 0
         elif b >= n_bins:
@@ -382,7 +382,7 @@ def analyze_dataset(
             ps = proj_full[i]
             pm = sum(ps) / len(ps)
             psd = math.sqrt(sum((x - pm) ** 2 for x in ps) / max(1, len(ps) - 1))
-            ov = hist_overlap(ps, proj_full[i + 1], 0.0, arc[-1]) if i + 1 < len(wids) else math.nan
+            ov = hist_overlap(ps, proj_full[i + 1], arc[0], arc[-1]) if i + 1 < len(wids) else math.nan
             row = [
                 wid, f"{arc[i]:.5f}", len(full_samps[i]), f"{drift:.4f}",
                 f"{pm:.4f}", f"{psd:.4f}", "" if math.isnan(ov) else f"{ov:.3f}",
@@ -452,7 +452,7 @@ def analyze_dataset(
         if (not math.isnan(pmf_m1[bar_b]) and not math.isnan(pmf_m2[bar_b]))
         else math.nan
     )
-    print(f"\n=== {label} (4D pocket arc length {arc[-1]:.4f} nm, {len(wids)} windows, k={k_us:.1f}) ===")
+    print(f"\n=== {label} (4D pocket arc span {arc[0]:.4f}..{arc[-1]:.4f} nm, {len(wids)} windows, k={k_us:.1f}) ===")
     print(f"String-TI barrier: {f_ti[ti_bar_i]:.2f} +/- {bar_err_ti:.2f} kJ/mol at {wids[ti_bar_i]} (s4={arc[ti_bar_i]:.3f} nm)")
     print(f"String-TI open->closed (w21 - w01): {f_ti[-1] - f_ti[0]:+.2f} kJ/mol")
     print(f"String-tube MBAR barrier: {pmf_mbar[bar_b]:.2f} +/- {bar_err_mb:.2f} kJ/mol at s4={s_bar:.3f} nm")
@@ -470,6 +470,7 @@ def main() -> None:
     ap.add_argument("--temp", type=float, default=300.0)
     ap.add_argument("--mbar_stride", type=int, default=20)
     ap.add_argument("--n_bins", type=int, default=44)
+    ap.add_argument("--zero_win", default="", help="Optional win_id to shift s4=0.0 (e.g., w01 for ext25)")
     args = ap.parse_args()
 
     if args.windows_dir is None and args.apo_windows_dir is None:
@@ -478,6 +479,11 @@ def main() -> None:
     kbt = R_KJ * args.temp
     discard_ps = args.discard_ns * 1000.0
     wids, centers, arc = load_pocket_string(args.string_csv)
+    if args.zero_win:
+        if args.zero_win not in wids:
+            raise SystemExit(f"--zero_win {args.zero_win!r} not found in {args.string_csv}")
+        s_off = arc[wids.index(args.zero_win)]
+        arc = [v - s_off for v in arc]
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     if args.windows_dir is not None:

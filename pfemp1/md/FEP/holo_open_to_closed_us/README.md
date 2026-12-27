@@ -45,3 +45,9 @@ We therefore restrain only the **4 pocket CVs** (`coord1..4`) along `inputs/stri
 - `scripts/analyze_holo_pmf.py`: pure-Python stdlib 4D pocket String-TI and String-tube MBAR analyzer with passive monitor reporting and optional `--apo_windows_dir` projection.
 - `mdp/holo_seed_200ps.mdp` & `mdp/holo_us_10ns.mdp`: NPT `300 K` / `1 bar` GROMACS templates with 4 active pocket restraints and 4 passive `k = 0.0` monitors.
 - `hpc/gmx_env.sh`, `hpc/holo_seed_gpu.sbatch`, `hpc/holo_us_gpu.sbatch`: Singularity GROMACS 2026.3 SLURM scripts (`--no-requeue`).
+
+## Left-Extension Batch (`hpc/left_ext8_gpu.sbatch`, `inputs/string_iter_16_ext25.csv`)
+
+To resolve the left wall of the open basin cleanly (`w01` currently sits at the left edge of the 21-window curve with a negative mean force along the macro `w01 -> w21` direction), `inputs/string_iter_16_ext25.csv` prepends four evenly spaced windows (`w_m4, w_m3, w_m2, w_m1` at `s4 = -0.32, -0.24, -0.16, -0.08 nm`, `0.08000 nm` steps backward along the `w01 -> w21` 4D pocket tangent).
+
+`hpc/left_ext8_gpu.sbatch` (`--array=1-8%4`, `-t 2:00:00` fast-backfill `axshort`, `--no-requeue`) runs all `8` extension windows in one array (`tasks 1-4` = apo `w_m1..w_m4` written into `apo_open_to_closed_us/05-string_us/windows/`; `tasks 5-8` = holo `w_m1..w_m4` written into `holo_open_to_closed_us/02-windows/`), each with `200 ps` pull-in seeding (`k = 2000`) from `w01/us.gro` followed by `10 ns` production (`k = 1000`). Analyze all `25` windows with `--string_csv inputs/string_iter_16_ext25.csv --zero_win w01`.
