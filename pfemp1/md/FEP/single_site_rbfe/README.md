@@ -78,3 +78,26 @@ $$\Delta\Delta G_{\mathrm{bind}}(\mathrm{WT} \to \mathrm{L50M+T87N}) = \Delta\De
 
 - **Starting PDBs (`scripts/extract_l50m_start_pdb.py`):** Frame `20` (`t = 5.00 ns`) of `runs_r2/L50M/complex/mut_lam17_21f.pdb` converted to standard `MET` at `B:50` (`CD1 -> SD`, `DCE -> CE`, dummy `CD2` dropped, all hydrogens stripped so `pdb2gmx -ignh` rebuilds them cleanly): `inputs/dp4_14464_L50M_core_start.pdb` and `inputs/dp4_14464_L50M_free_start.pdb`.
 - **SLURM scripts:** `hpc/rbfe_combo_prep_cpu.sbatch` (`--array=1-2%2`, includes automatic `L90Q` amide-orientation hook for future `L50M_L90Q` additions) and `hpc/rbfe_combo_windows_gpu.sbatch` (`18` windows, `-t 24:00:00`, `--array=1-2%2`). Additional legs (`L50M_L90Q`, `L50M_N97L`) can be appended directly to `inputs/mutations_combo.csv`.
+
+## Completed Results and Open Legs (2026-12-29)
+
+Compact summary CSVs are archived in `06_metrics/` (`r1_rbfe_summary.csv`, `r1_bar_time_convergence.csv`, `r2_rbfe_summary.csv`, and `combo_rbfe_summary.csv`). All production estimates discard the first nanosecond of each `5 ns` window. Negative values of $\Delta\Delta G_{\mathrm{bind}}$ predict tighter binding relative to the starting sequence.
+
+| Transition | Schedule | BAR `dG_free` (kJ/mol) | BAR `dG_complex` (kJ/mol) | BAR `ddG_bind` (kJ/mol) | BAR `ddG_bind` (kcal/mol) | Status |
+| :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| `WT -> S94A` (R1) | 16w | `+44.99 +/- 0.28` | `+58.34 +/- 0.84` | `+13.35 +/- 0.89` | `+3.19 +/- 0.21` | Converged negative control |
+| `WT -> T87N` (R1) | 16w | `-234.89 +/- 1.64` | `-236.73 +/- 1.72` | `-1.84 +/- 2.38` | `-0.44 +/- 0.57` | Thin `14->15` overlap, complex drift |
+| `WT -> L50Y` (R1) | 16w | `+6.33 +/- 0.86` | `+10.91 +/- 0.79` | `+4.58 +/- 1.17` | `+1.09 +/- 0.28` | Converged |
+| `WT -> L50M` (R2) | 18w | `+75.54 +/- 0.24` | `+73.38 +/- 0.48` | `-2.16 +/- 0.54` | `-0.52 +/- 0.13` | Converged |
+| `WT -> N97L` (R2) | 18w | `+275.26 +/- 1.77` | `+278.82 +/- 2.74` | `+3.56 +/- 3.26` | `+0.85 +/- 0.78` | Unconverged (`-8.90 kJ/mol` complex drift) |
+| `WT -> L90Q` (R2) | 18w | `-224.26 +/- 0.85` | `17/18` (`lam17` at `2.64 ns`) | Pending | Pending | Timed out at 24h |
+| `L50M -> L50M+T87N` | 18w | `-236.59 +/- 1.22` | `-231.48 +/- 1.01` | `+5.11 +/- 1.58` | `+1.22 +/- 0.38` | Converged (unfavorable) |
+
+Among the converged mutations, `S94A` confirms that the cycle captures loss of a persistent hydrogen bond (`Q657`, `F656`, `F655`), and `L50Y` weakens binding despite forming an `E666` hydrogen bond in `88%` of frames because the aromatic ring pushes the binder backbone outward and crowds `F655`. `L50M` is our only clean single-site improvement (`-2.16 +/- 0.54 kJ/mol`, roughly a `2.4`-fold tightening of $K_d$ at `300 K`), increasing hydrophobic contact occupancy against `F655` and `I659` with BAR and TI agreeing within `0.15 kJ/mol` on both legs.
+
+Adding the `0.02` and `0.98` lambda windows in the sequential `L50M -> L50M+T87N` calculation resolved the endpoint overlap gap seen in Round 1 `T87N` and brought BAR and TI within `0.42 kJ/mol` on both legs. Every `1 ns` fragment stayed positive (`+0.65` to `+1.78 kcal/mol`), yielding a cumulative `WT -> L50M+T87N` estimate of `+2.95 +/- 1.67 kJ/mol`. In the bound `lam17` endpoint trajectory, `N87` retains its hydrogen bond to `D652` (`82%`), whereas `M50` drops from `82%` to `35%` contact occupancy against `I659`. Because the free-binder leg matches Round 1 `T87N` within error (`-236.59` vs. `-234.89 kJ/mol`) while the complex leg is `+5.25 kJ/mol` less favorable, the result reflects either negative structural coupling or an optimistic Round 1 `T87N` estimate driven by its narrow `14->15` overlap.
+
+Two open items remain to close out Round 2:
+
+1. **Finish `L90Q/complex` (`lam17`):** Job `42073616_6` completed `lam00..lam16` (`90.4-94.1 ns/day`, `~1h18m` per window) before hitting the `24 h` walltime at `2638.0 ps` of `lam17`. Because `hpc/rbfe_r2_windows_gpu.sbatch` skips completed windows, submitting `sbatch --array=6 --time=02:00:00 hpc/rbfe_r2_windows_gpu.sbatch $(pwd)` completes `lam17`, runs `gmx bar`, and exports endpoint PDBs inside `axshort`.
+2. **Optional sampling follow-ups:** `N97L/complex` fixed endpoint overlap under the `18`-window schedule, but $\partial H / \partial \lambda$ shifted near `3 ns` in `lam06` and `lam07`, swinging the `4-5 ns` slice to `-1.91 kcal/mol`. `hpc/rbfe_r2_extend10ns_gpu.sbatch` (`--array=1-3%3`, `-t 12:00:00`, `--no-requeue`) extends all `18` windows in place from `5` to `10 ns` (backing up `prod_5ns.tpr` and `dhdl_5ns.xvg`), runs `gmx bar` at `-b 1000`, `-b 3000`, and `-b 5000`, and exports `41`-frame endpoint and `lam06`/`lam07` trajectories. Re-running `WT -> T87N` on the `18`-window schedule is optional (needed only to separate true `L50M`-`T87N` coupling from Round 1 endpoint error).

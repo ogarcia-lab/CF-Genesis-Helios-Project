@@ -1,5 +1,7 @@
 # Apo PfEMP1 HB3VAR03 (`1-719`) Open-to-Closed Umbrella Sampling (`v2`)
 
+*Terminology:* We reserve **open** (`8C44`/`8VDL`-like, `F656` exposed; labeled *"Bound" state* in Raghavan et al., *Structure* 2023) and **closed** (`8C3Y`-like, `F656` buried; *Unbound state* in Raghavan et al.) strictly for the PfEMP1 headgroup conformation. We reserve **apo** (no minibinder or receptor present) and **holo** (minibinder- or receptor-bound) strictly for partner occupancy.
+
 ## Scientific Objective and Evolution from v1 to v2
 
 Unbiased `50 ns` trajectories of apo `HB3VAR03 1-719` (`pfemp1/md/apo_hb3var03_1_719/`) established that both conformational basins of the `648-678` binding motif remain locally stable on tens-of-nanoseconds timescales, while the neighboring `NTS-DBLalpha` domain (`1-467`) relaxes partway toward the open pocket over `10-20 ns`. Because spontaneous barrier crossing between the open (`8VDL`-like) and closed (`8C3Y`-like) conformations is too slow for unbiased MD, we use steered MD (SMD) followed by umbrella sampling to measure the conformational free-energy profile and barrier height in explicit water at `300 K`.

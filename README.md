@@ -12,7 +12,7 @@ The chronological record of the project lives in `manuscript/main.pdf` (source i
 
 ## Current Project State
 
-Work in this repository currently spans six connected stages under `pfemp1/`.
+Work in this repository currently spans two active MD/FEP operations alongside the four upstream design, array, and folding stages under `pfemp1/`.
 
 ### 1. PepSeq v2 Array Readout and the 38 Synthesis Callouts (`pfemp1/analysis_v2/`)
 
@@ -32,13 +32,13 @@ The broader computational screen in `pfemp1/af3_breadth/` pairs the 21,759 passi
 
 To test whether predicted interface contacts persist in explicit water at 300 K with 150 mM NaCl, `pfemp1/md/pilot5_20ns/` runs 20 ns `AMBER99SB-ILDN`/`TIP3P` trajectories on four converged callouts (`DP4_15715`, `DP4_14464`, `DP4_15527`, `DP4_14487`) plus `DP4_15715` on the intact 719-residue `HB3VAR03` headgroup. In `pfemp1/md/apo_hb3var03_1_719/`, unrestrained 50 ns trajectories started from the open (`8VDL`-like) and closed (`8C3Y`-like) apo `HB3VAR03 1-719` conformations confirm that both basins remain locally stable on tens-of-nanoseconds timescales without spontaneous crossing.
 
-### 5. Apo Open-to-Closed Umbrella Sampling and 6D String Method (`pfemp1/md/FEP/apo_open_to_closed_us/`)
+### 5. Operation 1: Alchemical Affinity Optimization on `DP4_14464` (`pfemp1/md/FEP/single_site_rbfe/`)
 
-Using 21 manually seeded windows with gentle flat-bottom restraints on four `EBS` alpha-helical hydrogen bonds (`668-678`), log-space WHAM resolves a two-basin 1D profile at 300 K with an open minimum at `s_epi = -0.763 nm`, a barrier of `26.23 kJ/mol` at `+0.188 nm`, and a closed minimum at `+0.863 nm` (`+12.44 kJ/mol`; integrated open-to-closed free energy `+13.46 +/- 3.16 kJ/mol`). All 16 iterations of the 6D swarms-of-trajectories string method completed cleanly (`stsm_iter1_16_convergence.csv`, `stsm_string_iter_16.csv`), lowering path drift from `0.123` to `0.065 nm` (`rms_shift = 0.026 nm`) and removing the `NTS-DBLalpha` jump seen in window `w12` of the 1D scan; follow-up 21-window 6D umbrella sampling along `iter 16` (`hpc/string_us_gpu.sbatch`) is staged for Gemini.
+To evaluate whether charge-neutral point mutations can tighten affinity on our broadest callout (`DP4_14464`), `pfemp1/md/FEP/single_site_rbfe/` runs `pmx-2.1` `AMBER99SB*-ILDN` hybrid topologies on the trimmed `HB3VAR03 502-719` core across `16` or `18` equilibrium lambda windows (`5 ns` per window, analyzed with `gmx bar` and trapezoidal TI; summary CSVs in `06_metrics/`). Among converged transitions, `S94A` (`+13.35 +/- 0.89 kJ/mol`) validates the negative control, `L50Y` (`+4.58 +/- 1.17 kJ/mol`) weakens binding through backbone pushback despite an `E666` hydrogen bond, and `L50M` (`-2.16 +/- 0.54 kJ/mol`, roughly `2.4`-fold tighter $K_d$ at `300 K`) is our only clean single-site improvement. Sequential `L50M -> L50M+T87N` (`18w`, fixing Round 1 `T87N`'s endpoint overlap) is unfavorable (`+5.11 +/- 1.58 kJ/mol`), with `M50--I659` occupancy falling from `82%` to `35%`. Round 2 `L90Q/complex` (`lam17` at `2.64 ns`) and an optional `10 ns` extension of `N97L/complex` (`-8.90 kJ/mol` complex drift near `3 ns`) remain open.
 
-### 6. Single-Site Alchemical RBFE Optimization on `DP4_14464` (`pfemp1/md/FEP/single_site_rbfe/`)
+### 6. Operation 2: Conformational Free Energy of Headgroup Opening (`pfemp1/md/FEP/apo_open_to_closed_us/`, `pfemp1/md/FEP/holo_open_to_closed_us/`)
 
-To evaluate whether single point mutations can tighten affinity on our broadest callout (`DP4_14464`) while staying charge-neutral across variants, `pfemp1/md/FEP/single_site_rbfe/` stages `pmx-2.1` `AMBER99SB*-ILDN` hybrid topologies on the trimmed `HB3VAR03 502-719` core across 16 equilibrium lambda windows (`5 ns` per leg, analyzed with `gmx bar` and trapezoidal TI). The first set tests `S94A` (negative control), `T87N`, and `L50Y`; all six prep builds passed topology audits and GPU production (`42031956`) is running on Gemini.
+To characterize how intact `HB3VAR03 1-719` transitions between the **open** (`8C44`/`8VDL`-like, `F656` exposed) and **closed** (`8C3Y`-like, `F656` buried) conformations and how binding affects that landscape, we separate conformation from partner occupancy (**apo** vs. **holo**). After 21-window 1D flat-bottom WHAM (`+13.46 +/- 3.16 kJ/mol` open-to-closed, `26.23 kJ/mol` barrier) and 16 iterations of 6D STSM (`rms_drift` `0.123` to `0.065 nm`), `25`-window (`w_m4..w21`) 4D pocket-only umbrella sampling resolved both open-basin left walls (`w_m4`: `+32.6 kJ/mol` apo, `+34.9 kJ/mol` holo; summary CSVs in `holo_open_to_closed_us/06_metrics/`). Apo retains a two-basin profile (barrier `17.9 kJ/mol` TI / `17.1 kJ/mol` MBAR; integrated MBAR `+3.9 +/- 4.3 kJ/mol`, relaxing from `+8.0` to `-0.5 kJ/mol` across halves; note `8C3Y` also contains downstream `DBLbeta3` packing against `CIDRalpha1.4` and `E671--S764` at `2.78 A`). In holo (`+ DP4_15715`), the open minimum shifts `+0.35 nm` wider (`w05`), the closed basin disappears (uphill past `130 kJ/mol`, strained off-path past `s4 ~ 1.0 nm`), `DP4_15715` stays bound (`1.64-1.73 nm`), and `NTS-DBLalpha1.7` stays open (`2.20-2.55 nm`).
 
 ## Repository Layout
 
@@ -52,8 +52,9 @@ To evaluate whether single point mutations can tighten affinity on our broadest 
 | `pfemp1/af3_breadth/` | Cross-variant AlphaFold3 breadth screen (`21,759 x 42`), redundancy clustering, and hotspot-contact mapping. |
 | `pfemp1/md/pilot5_20ns/` | 20 ns explicit-solvent GROMACS MD pilot on four PepSeq leads plus native `HB3VAR03 1-719` + `DP4_15715`, with chemical interaction tables (`06_metrics/`). |
 | `pfemp1/md/apo_hb3var03_1_719/` | 50 ns explicit-solvent MD of apo `HB3VAR03 1-719` started from open and closed states (`06_metrics/apo_summary.csv`). |
-| `pfemp1/md/FEP/apo_open_to_closed_us/` | 21-window flat-bottom umbrella sampling/WHAM and 6D swarms-of-trajectories string method for apo headgroup opening (`06_metrics/`). |
-| `pfemp1/md/FEP/single_site_rbfe/` | `pmx` + GROMACS 2026.3 single-site RBFE pipeline optimizing broad binder `DP4_14464` (`S94A`, `T87N`, `L50Y`). |
+| `pfemp1/md/FEP/apo_open_to_closed_us/` | 21-window flat-bottom WHAM, 6D STSM pathway, and apo 6D string US for headgroup opening (`06_metrics/`). |
+| `pfemp1/md/FEP/holo_open_to_closed_us/` | 25-window (`w_m4..w21`) 4D pocket-only holo (`+ DP4_15715`) US and apo comparison CSVs (`06_metrics/`). |
+| `pfemp1/md/FEP/single_site_rbfe/` | `pmx` + GROMACS 2026.3 RBFE pipeline optimizing `DP4_14464` (`R1`, `R2`, and sequential `L50M -> L50M+T87N`; `06_metrics/`). |
 | `pfemp1/data/` | Crystal reference `8VDL.pdb`, CIDR variant panels (`variants/`), and Latent-X input metadata (`lx/`). |
 | `bindcraft_8vdl_example/` | Worked BindCraft example on `8VDL` with design PDBs, Rosetta/AF2 metrics CSV, and VMD scripts (`minibinders.gif`). |
 | `GIT_CHEATSHEET.md`, `docs/` | Git guide for lab members plus clustering and knowledge-graph notes. |

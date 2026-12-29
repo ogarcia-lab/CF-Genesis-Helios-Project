@@ -1,0 +1,4 @@
+mut_id,role,free_windows,complex_windows,free_bar_dg_kj,free_bar_err_kj,complex_bar_dg_kj,complex_bar_err_kj,bar_ddg_kj,bar_ddg_err_kj,bar_ddg_kcal,bar_ddg_err_kcal,free_ti_dg_kj,free_ti_h1_kj,free_ti_h2_kj,complex_ti_dg_kj,complex_ti_h1_kj,complex_ti_h2_kj,ti_ddg_kj,ti_ddg_err_kj,ti_ddg_kcal,ti_ddg_err_kcal,free_bar_minus_ti_kj,complex_bar_minus_ti_kj
+N97L,desolvation_breadth,18,18,275.2600,1.7700,278.8200,2.7400,3.5600,3.2620,0.8509,0.7796,277.4537,276.9058,278.0016,280.6895,285.4237,275.9557,3.2358,0.0996,0.7734,0.0238,-2.1937,-1.8695
+L50M,hydrophobic_core,18,18,75.5400,0.2400,73.3800,0.4800,-2.1600,0.5367,-0.5163,0.1283,75.4729,75.1946,75.7512,73.5329,72.7728,74.2928,-1.9400,0.0578,-0.4637,0.0138,0.0671,-0.1529
+L90Q,polar_ncap,18,11,-224.2600,0.8500,,,,,,,-226.1610,-225.1702,-227.1516,,,,,,,,1.9010,
